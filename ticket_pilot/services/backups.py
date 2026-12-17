@@ -146,6 +146,8 @@ _BACKWARD_COMPATIBLE_EMPTY_TABLES = {
     # v1.2.0 moved login-attempt diagnostics from files into the database.
     # Older backups restore with an empty login-attempt history.
     "login_attempts",
+    # Rolling login windows are independent of pre-existing local lockouts.
+    "login_throttles",
 }
 
 

@@ -157,10 +157,49 @@ login background, surface, control, focus state, and feedback color within the
 black, white, and grey palette so managed-user appearance preferences never
 affect authentication.
 
+### Public sign-in controls
+
+Use `services/login_inputs.py` for the three public sign-in POSTs. Validate
+CSRF before database changes. Bound both declared and actual bytes, reject
+ambiguous encodings and duplicate fields, and keep errors independent of the
+submitted values. Accept only the login form's URL-encoded fields (16 KiB),
+empty JSON object for Device sign-in options (1 KiB) and validated assertion
+JSON (32 KiB). Trim surrounding spaces on the username only. Require 1–120
+printable username characters and 1–1,024 password characters. Preserve the
+exact password, including spaces and Unicode. Check administrator settings at
+startup against these bounds. Keep managed-user password creation rules intact.
+
+Nginx limits all three POSTs together by trusted client IP at 30 requests per
+minute, including an initial burst of 30. Keep the bundled and external
+configs aligned. In `services/login_throttles.py`, reserve a rolling 60-second
+IP slot after validation and commit before verification. Each options request
+and each assertion consumes a slot. Page views and password recovery are
+separate. Any rolling-limit rejection returns HTTP 429 and `Retry-After`.
+Handle proxy-generated HTML 429 responses as well as app JSON in the browser.
+
+Keep the PostgreSQL `login_throttles` account row locked from the cooldown
+decision through the outcome. Use separate password and Device sign-in
+histories for the same case-folded username, independent of IP. Count unknown
+password names identically. Resolve a passkey owner only from the stored
+credential after consuming a challenge. Unknown devices receive IP controls
+only. Verify assertions before showing disabled-account status. After 3
+failures in a rolling 15 minutes, assign delays of 5, 10, 20, 40, 80 and then
+120 seconds. A retry during a delay must not extend it, increment existing
+failure counters or trigger an external block. A successful sign-in deletes
+the account row for both methods and preserves the IP request budget.
+Commit successful authentication and audits before issuing session state.
+
+Store only scoped HMAC identifiers and bounded timestamp histories in this
+table. Current backups include the windows. Restore older backups with an
+empty table. Exercise both throttles, real signature verification, backup
+compatibility and the separate pre-existing lockout tests on changes.
+
+### Device sign-in
+
 Managed web-user passkeys are optional login credentials. The config super
 admin must not register or use passkeys. Passkey registration is available only
-after a normal managed-user login from `/config`; login remains available from
-the password page through a separate passkey button above the username/password
+after a normal managed-user login from `/config`. Login remains available from
+the password page through a separate passkey button below the username/password
 form. Failed, canceled, or unsupported passkey authentication must leave the
 username/password form usable.
 User-facing controls should call this feature **Device sign-in** even though the

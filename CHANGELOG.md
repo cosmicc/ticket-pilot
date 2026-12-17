@@ -2,6 +2,53 @@
 
 All notable changes to TicketPilot are documented in this file.
 
+## 2.1.2 - 12.17.2026 - Sign-in security, time controls, and ticket refresh
+
+### Added
+
+- Included the Open Tickets refresh action in Work and Review from the 2.1.1 development build.
+- Added separate progressive password and Device sign-in delays after three
+  failures in 15 minutes, plus a shared 30-request-per-minute IP limit in
+  TicketPilot and Nginx. Migration `0031_login_throttles` stores short-lived
+  windows shared by app workers. Older backups restore with empty windows.
+
+### Changed
+
+- Preserved manually selected times on location changes and enforced minimum durations at submission.
+- Bounded and validated password forms and WebAuthn login requests before
+  verification. Startup checks administrator credential lengths. Update both
+  app and Nginx, including external proxy rules where applicable.
+- A successful sign-in clears both account delays. Existing IP-and-username
+  lockout rules and Cloudflare settings remain in place.
+
+### Fixed
+
+- Kept duration displays in sync with rapid edits by serializing time autosaves.
+- Preserved exact Unicode credentials in administrator comparisons, made
+  concurrent failure counts atomic and verified Device sign-in assertions
+  before displaying disabled-account notices.
+
+## 2.1.1 - 08.19.2026 - Time controls and open-ticket refresh
+
+### Added
+
+- Added a **Refresh** button to the Work and Review open-ticket pickers so the
+  selected company's current tickets and assigned project tasks can be queried
+  again without changing the client.
+
+### Changed
+
+- Remote and On-Site changes now preserve the selected start time, end time,
+  and duration. Their 15-minute and 1-hour minimums are enforced only when a
+  time entry is submitted to or updated in Autotask, not while editing or
+  ending work for Review.
+
+### Fixed
+
+- Serialized Work and Review time autosaves, prevented older responses from
+  replacing newer edits, and made **Work Duration** derive from the current
+  visible start and end times so the `-15` and `+15` controls remain accurate.
+
 ## 2.1.0 - 08.05.2026 - Project tasks, Review controls, theme contrast, AI support, alerts, and Autotask compatibility
 
 ### Added

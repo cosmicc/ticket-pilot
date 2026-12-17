@@ -39,17 +39,16 @@ SENSITIVE_KEY_FRAGMENTS = ("password", "secret", "token", "key", "authorization"
 def verify_password(plain_text_password: str, application_settings: Settings = settings) -> bool:
     """Verify the submitted password against the configured super-admin password."""
 
-    if application_settings.app_password:
-        return hmac.compare_digest(application_settings.app_password, plain_text_password)
-
-    # The development default makes the app usable before secrets are configured.
-    return hmac.compare_digest("admin", plain_text_password)
+    # compare_digest accepts arbitrary UTF-8 bytes, but only ASCII strings.
+    # Production startup rejects the development fallback.
+    expected = application_settings.app_password or "admin"
+    return hmac.compare_digest(expected.encode("utf-8"), plain_text_password.encode("utf-8"))
 
 
 def authenticate_username(username: str, application_settings: Settings = settings) -> bool:
     """Validate the submitted username against the configured super admin."""
 
-    return hmac.compare_digest(application_settings.app_username, username)
+    return hmac.compare_digest(application_settings.app_username.encode("utf-8"), username.encode("utf-8"))
 
 
 def _utc_iso_now() -> str:
@@ -131,7 +130,7 @@ def current_user_kind_from_session(
     # Older signed sessions did not carry a user kind. Treat an existing config
     # account session as super admin so operators are not forced out on deploy.
     username = current_username_from_session(session)
-    if username is not None and hmac.compare_digest(username, application_settings.app_username):
+    if username is not None and authenticate_username(username, application_settings):
         return SUPER_ADMIN_SESSION_KIND
 
     return None
@@ -381,7 +380,7 @@ def validate_csrf_session_token(session: Mapping[str, Any], submitted_token: str
     if not isinstance(expected_token, str) or not submitted_token:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Missing CSRF token.")
 
-    if not hmac.compare_digest(expected_token, submitted_token):
+    if not submitted_token.isascii() or not hmac.compare_digest(expected_token, submitted_token):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid CSRF token.")
 
 

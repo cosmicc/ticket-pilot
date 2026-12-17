@@ -50,9 +50,11 @@ If your account is disabled, the sign-in page will tell you after you enter the
 correct password. It may also show the contact email your organization
 configured for support.
 
-If there are too many failed sign-in attempts, TicketPilot may temporarily block
-more attempts from that location. Wait for the lockout time to pass or contact
-your app administrator.
+After three failed attempts in 15 minutes, wait 5 seconds before trying again.
+Further failures can increase the wait to 2 minutes. Password and Device
+sign-in have separate delays. A successful sign-in clears both. A busy shared
+network or a longer lockout can still affect sign-in. Wait for the time shown
+and contact your app administrator if the problem continues.
 
 If your organization enables password reset, the sign-in page shows **Forgot
 password?**. Enter your account email address and complete the verification
@@ -198,10 +200,10 @@ rounded duration that will be used for the time entry. Note mode hides these
 time fields because Ticket notes and Project task notes do not use start and
 end time.
 Remote time entries must be at least 15 minutes. On-Site time entries must be
-at least 1 hour. On the active Work page, changing the work type updates only
-the end time. TicketPilot uses the minimum duration unless the current rounded
-15-minute block is later. Review and submitted-entry edits remain manual and
-show a validation message when the selected duration is too short.
+at least 1 hour. Changing between Remote and On-Site does not change the start
+time, end time, or displayed duration. TicketPilot leaves the selected times
+unchanged while you edit or end work for Review, then shows a validation
+message if you try to submit an undersized time entry to Autotask.
 
 **Client name**
 
@@ -216,7 +218,8 @@ record.
 
 After selecting a verified client, load the grouped **Tickets** and **Project
 tasks** choices. When the choices appear, **Open Tickets (N)** shows their
-combined total. Ticket choices include **Start** and **Due by** dates when
+combined total. Use **Refresh** to check Autotask again for the selected
+company's current tickets and assigned project tasks. Ticket choices include **Start** and **Due by** dates when
 Autotask provides them. Project-task choices show the task and its parent
 project. Only non-complete tasks assigned to you as a primary or secondary
 Autotask resource are shown. TicketPilot saves the selected target's verified

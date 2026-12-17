@@ -227,15 +227,6 @@ def _safe_transports(raw_transports: object) -> list[str] | None:
     return safe_transports or None
 
 
-def _credential_id_from_payload(payload: dict[str, object]) -> str:
-    """Return the browser credential ID from an authentication response."""
-
-    raw_id = payload.get("rawId") or payload.get("id")
-    if not isinstance(raw_id, str) or not raw_id:
-        raise PasskeyError("Passkey response did not include a credential ID.")
-    return raw_id
-
-
 def list_passkey_credentials_for_user(database_session: Session, web_user_id: str) -> list[WebAuthnCredential]:
     """Return registered passkeys for one managed web user."""
 
@@ -366,24 +357,30 @@ def begin_passkey_authentication(
     return options_to_json_dict(options)
 
 
+def resolve_login_credential(
+    database_session: Session,
+    request: Request,
+    credential_id: str,
+) -> tuple[bytes, WebAuthnCredential]:
+    """Consume the challenge and resolve a candidate owner for throttling only."""
+
+    challenge = _pop_authentication_challenge(request)
+    credential = database_session.scalar(select(WebAuthnCredential).where(WebAuthnCredential.credential_id == credential_id).with_for_update())
+    if credential is None:
+        raise PasskeyError("Passkey login failed. Use your password instead.")
+    return challenge, credential
+
+
 def finish_passkey_authentication(
     database_session: Session,
     request: Request,
     credential_payload: dict[str, object],
+    *,
+    challenge: bytes,
+    credential: WebAuthnCredential,
     application_settings: Settings = settings,
 ) -> PasskeyAuthenticationResult:
-    """Verify a passkey assertion and return the owning enabled web user."""
-
-    challenge = _pop_authentication_challenge(request)
-    credential_id = _credential_id_from_payload(credential_payload)
-    credential = database_session.scalar(
-        select(WebAuthnCredential).where(WebAuthnCredential.credential_id == credential_id)
-    )
-    if credential is None:
-        raise PasskeyError("Passkey login failed. Use your password instead.")
-
-    if credential.web_user.disabled or credential.web_user.archived_at_utc is not None:
-        raise PasskeyError("This user account is disabled.")
+    """Authenticate the resolved credential before disclosing account status."""
 
     try:
         verified_authentication = verify_authentication_response(
@@ -404,6 +401,14 @@ def finish_passkey_authentication(
             default_message="Passkey login failed. Use your password instead.",
             default_reason="authentication_verification_failed",
         ) from exc
+
+    # The account throttle may have waited on another sign-in. Recheck the
+    # owner's current status before advancing the counter or issuing a session.
+    database_session.refresh(credential.web_user)
+    if credential.web_user.archived_at_utc is not None:
+        raise PasskeyError("Passkey login failed. Use your password instead.")
+    if credential.web_user.disabled:
+        raise PasskeyError("This user account is disabled.", reason="account_disabled")
 
     credential.sign_count = verified_authentication.new_sign_count
     credential.device_type = str(verified_authentication.credential_device_type.value)

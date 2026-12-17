@@ -1,6 +1,6 @@
 [project]
 name = "ticket-pilot"
-version = "2.1.0"
+version = "2.1.2"
 description = "Ticket Pilot for Autotask: secure mobile work logging, review, and submission."
 requires-python = ">=3.12"
 dependencies = [

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import tomllib
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -27,13 +28,14 @@ from ticket_pilot.models import (
     Job,
     LoginAttempt,
     LoginFailureCounter,
+    LoginThrottle,
     SubmissionAttempt,
     UserPreference,
     WebAuthnCredential,
     WebUser,
 )
 from ticket_pilot.routes import debug as debug_routes
-from ticket_pilot.services import app_health_monitor, database_diagnostics, pushover, system_health
+from ticket_pilot.services import app_health_monitor, database_diagnostics, login_throttles, pushover, system_health
 from ticket_pilot.services.backups import (
     AUTOMATIC_BACKUP_FILENAME_PREFIX,
     AUTOMATIC_BACKUP_FILENAME_SUFFIX,
@@ -1341,6 +1343,16 @@ def test_create_cloudflare_ip_block_sends_zone_access_rule_payload(monkeypatch) 
     }
 
 
+def _spaced_attempts(monkeypatch, count: int) -> Iterator[int]:
+    """Keep the legacy five-failure checks outside the new short retry delays."""
+
+    current = datetime.now(UTC)
+    monkeypatch.setattr(login_throttles, "now_utc", lambda: current)
+    for attempt in range(count):
+        yield attempt
+        current += timedelta(seconds=21)
+
+
 def test_failed_login_auto_blocks_cloudflare_ip_after_five_consecutive_failures(
     client: TestClient,
     monkeypatch,
@@ -1380,7 +1392,7 @@ def test_failed_login_auto_blocks_cloudflare_ip_after_five_consecutive_failures(
         fake_create_app_cloudflare_block,
     )
 
-    for _ in range(5):
+    for _ in _spaced_attempts(monkeypatch, 5):
         login_page_response = client.get("/login")
         csrf_token = extract_csrf_token(login_page_response.text)
         failed_response = client.post(
@@ -1465,7 +1477,7 @@ def test_cloudflare_auto_block_uses_enforcement_ip_not_display_xff(
         fake_create_app_cloudflare_block,
     )
 
-    for _ in range(5):
+    for _ in _spaced_attempts(monkeypatch, 5):
         login_page_response = client.get("/login")
         csrf_token = extract_csrf_token(login_page_response.text)
         failed_response = client.post(
@@ -1498,10 +1510,10 @@ def test_cloudflare_auto_block_uses_enforcement_ip_not_display_xff(
     assert 'name="ip_address" value="203.0.113.250"' not in debug_response.text
 
 
-def test_local_login_lockout_blocks_before_password_verification(client: TestClient) -> None:
+def test_local_login_lockout_blocks_before_password_verification(client: TestClient, monkeypatch) -> None:
     """The app should locally block more attempts after the failed-login threshold."""
 
-    for _ in range(5):
+    for _ in _spaced_attempts(monkeypatch, 5):
         login_page_response = client.get("/login")
         csrf_token = extract_csrf_token(login_page_response.text)
         failed_response = client.post(
@@ -1580,7 +1592,7 @@ def test_successful_login_resets_consecutive_failures_before_auto_block(
         fail_create_app_cloudflare_block,
     )
 
-    for _ in range(4):
+    for _ in _spaced_attempts(monkeypatch, 4):
         login_page_response = client.get("/login")
         csrf_token = extract_csrf_token(login_page_response.text)
         failed_response = client.post(
@@ -2811,7 +2823,7 @@ def test_debug_restore_defaults_missing_cloudflare_security_tables_to_empty(
         data={"csrf_token": csrf_token},
     )
     payload = json.loads(gzip.decompress(backup_response.content).decode("utf-8"))
-    for table_name in ("cloudflare_ip_blocks", "login_attempts", "login_failure_counters"):
+    for table_name in ("cloudflare_ip_blocks", "login_attempts", "login_failure_counters", "login_throttles"):
         payload["tables"].pop(table_name, None)
         payload["schema"].pop(table_name, None)
         payload["table_counts"].pop(table_name, None)
@@ -2840,6 +2852,7 @@ def test_debug_restore_defaults_missing_cloudflare_security_tables_to_empty(
         assert database_session.scalar(select(func.count(CloudflareIPBlock.id))) == 0
         assert database_session.scalar(select(func.count(LoginAttempt.id))) == 0
         assert database_session.scalar(select(func.count(LoginFailureCounter.id))) == 0
+        assert database_session.scalar(select(func.count(LoginThrottle.key_digest))) == 0
 
 
 def test_debug_restore_defaults_missing_login_counter_username(

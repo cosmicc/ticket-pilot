@@ -373,8 +373,8 @@ deploying these stack files; the former image namespace is no longer used.
 Production should pin a version published from `main`:
 
 ```bash
-export TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:2.0.0
-export TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:2.0.0
+export TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:2.1.2
+export TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:2.1.2
 export TICKET_PILOT_SWARM_STORAGE_PATH=/mnt/swarm-storage/ticket-pilot
 export DATABASE_URL=postgresql+psycopg://ticket_pilot:<password>@postgres.example.com:5432/ticket_pilot
 export CLOUDFLARE_TUNNEL_TOKEN=<token>
@@ -670,6 +670,22 @@ not support passkeys, the device cancels, or signature verification fails, the
 normal username/password login form remains available above the Device sign-in
 button.
 
+After three failed attempts in 15 minutes, TicketPilot asks you to wait
+5 seconds. Each further failure doubles that delay, up to 2 minutes. Password
+and Device sign-in have separate delays across networks. A successful sign-in
+clears both. The existing longer lockout still applies. Each IP shares 30
+sign-in requests per minute. A password submission counts once and a complete
+Device sign-in counts twice, once for the challenge and once for verification.
+Opening the page does not use a request.
+
+**Upgrade note** — Deploy the app and Nginx together. The app's normal
+startup migration adds `0031_login_throttles`. External Nginx users should
+apply the login map, zone and rate limit from
+[`docs/external-nginx-ticket-pilot.conf`](docs/external-nginx-ticket-pilot.conf).
+Check that `APP_USERNAME` has 1–120 printable characters without surrounding
+spaces and `APP_PASSWORD` fits within 1,024 characters. Invalid settings stop
+startup. No new environment variables or Cloudflare changes are required.
+
 On `/config`, Device sign-in is the final card after Navigation and Workflow.
 The login page also has a default-off **This is a public device** checkbox for
 password sign-in. When selected, TicketPilot signs the user out after 15 minutes
@@ -723,7 +739,7 @@ Set these passkey variables for production when needed:
 
 TicketPilot uses source-controlled semantic versioning. The runtime version is
 defined in `ticket_pilot/version.py`, mirrored in `pyproject.toml` and the root
-`VERSION` file, and is currently `v2.1.0`. Version history starts at `v1.0.0`.
+`VERSION` file, and is currently `v2.1.2`. Version history starts at `v1.0.0`.
 
 Authenticated pages show a Help button in the shared header. `/help` starts
 with **Ask AI for help**, shows **Operational Status**, then shows the current
@@ -747,7 +763,7 @@ changelog views use the same authenticated session, shared theme variables,
 and responsive layout system as the rest of the app.
 When Docker/runtime `DEV_BUILD=true`, the authenticated Help button is yellow
 on desktop and phone layouts, and `/help` shows the current version with `DEV`,
-such as `v2.1.0 DEV`.
+such as `v2.1.2 DEV`.
 
 ## Provider Modes
 
@@ -1156,8 +1172,10 @@ from cache can still be queried from Autotask. Ticket status picklist labels and
 other Autotask lookup data remain on a 15-minute cache. Recently displayed
 open-ticket selection lists are cached server-side for two minutes so selecting
 a ticket that was just shown does not re-query Autotask on the critical tap
-path. The initial `/work` page and blank Start Work route do not run an
-Autotask contactability check. Live company and ticket queries request
+path. The Work and Review pickers also provide **Refresh**, which bypasses the
+open-ticket and assigned-project-task selection caches and queries Autotask
+again for the currently selected company. The initial `/work` page and blank
+Start Work route do not run an Autotask contactability check. Live company and ticket queries request
 `MaxRecords=500` and follow Autotask
 pagination links so larger tenants are not limited to the first page of results.
 Pagination is bounded and fails safely instead of silently showing partial
@@ -1639,6 +1657,10 @@ notes do not add to hour totals or the unsubmitted count.
 Time entries also enforce work-location minimums: Remote work must be at least
 15 rounded minutes, and On-Site work must be at least 1 rounded hour. Ticket
 notes do not use start and end times, so these minimums do not apply to notes.
+The minimum is checked only when a time entry is submitted to or updated in
+Autotask. Work and Review edits preserve the selected times, changing Remote or
+On-Site never rewrites them, and **Work Duration** is always derived from the
+visible rounded start and end values.
 Review detail shows the active Work in Progress rounded stop preview when an
 active job is selected, but review save ignores that displayed end time until
 the user actually ends the job. Ended review edits must explicitly choose a
