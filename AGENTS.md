@@ -176,6 +176,12 @@ session challenges, require CSRF on browser fetches, require user verification,
 verify the configured relying-party ID and origin, update signature counters on
 successful login, block disabled users, audit only safe metadata, and keep
 password login available as fallback.
+All three sign-in POSTs share a 30-request-per-minute local IP limit. Keep
+password and recognized Device sign-in failure delays separate across IPs.
+Three failures in 15 minutes start a 5-second delay that doubles up to
+120 seconds. Successful authentication clears both account delays. Keep the
+existing IP-and-username lockout, reset protections and Cloudflare integration
+independent. See `docs/agent-skills/security.md` for the input and locking rules.
 `/config` is the persistent passkey management surface. User-facing buttons and
 prompts should call this **Device sign-in** so users understand it can use a
 phone, browser, biometric unlock, PIN, or another passkey-capable device.
@@ -1335,6 +1341,10 @@ The application is a FastAPI project under `ticket_pilot/`.
   lockout, increments persistent consecutive failed-login counters by trusted
   enforcement IP and username, stores sanitized failed-login database records,
   and triggers Cloudflare auto-blocking at the configured threshold.
+- `ticket_pilot/services/login_inputs.py` bounds sign-in request streams and
+  validates credential fields and CSRF before authentication.
+- `ticket_pilot/services/login_throttles.py` owns shared rolling sign-in limits,
+  short-lived database windows, retry responses and throttling audits.
 - `ticket_pilot/services/cloudflare_blocks.py` owns app-managed Cloudflare zone
   IP Access Rule create/delete calls and allowlist checks. It must never list,
   edit, or delete Cloudflare rules that are not tracked in TicketPilot's

@@ -50,9 +50,11 @@ If your account is disabled, the sign-in page will tell you after you enter the
 correct password. It may also show the contact email your organization
 configured for support.
 
-If there are too many failed sign-in attempts, TicketPilot may temporarily block
-more attempts from that location. Wait for the lockout time to pass or contact
-your app administrator.
+After three failed attempts in 15 minutes, wait 5 seconds before trying again.
+Further failures can increase the wait to 2 minutes. Password and Device
+sign-in have separate delays. A successful sign-in clears both. A busy shared
+network or a longer lockout can still affect sign-in. Wait for the time shown
+and contact your app administrator if the problem continues.
 
 If your organization enables password reset, the sign-in page shows **Forgot
 password?**. Enter your account email address and complete the verification

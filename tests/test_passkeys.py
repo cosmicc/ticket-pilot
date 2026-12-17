@@ -488,6 +488,8 @@ def test_disabled_user_cannot_login_with_passkey(client: TestClient, monkeypatch
     login_response = client.get("/login")
     csrf_token = extract_csrf_token(login_response.text)
     client.post("/login/passkey/options", headers={"X-CSRF-Token": csrf_token}, json={})
+    # Account status is disclosed only after the assertion verifies.
+    monkeypatch.setattr("ticket_pilot.services.passkeys.verify_authentication_response", lambda **_: SimpleNamespace())
     verify_response = client.post(
         "/login/passkey/verify",
         headers={"X-CSRF-Token": csrf_token},

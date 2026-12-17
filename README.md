@@ -670,6 +670,22 @@ not support passkeys, the device cancels, or signature verification fails, the
 normal username/password login form remains available above the Device sign-in
 button.
 
+After three failed attempts in 15 minutes, TicketPilot asks you to wait
+5 seconds. Each further failure doubles that delay, up to 2 minutes. Password
+and Device sign-in have separate delays across networks. A successful sign-in
+clears both. The existing longer lockout still applies. Each IP shares 30
+sign-in requests per minute. A password submission counts once and a complete
+Device sign-in counts twice, once for the challenge and once for verification.
+Opening the page does not use a request.
+
+**Upgrade note** — Deploy the app and Nginx together. The app's normal
+startup migration adds `0031_login_throttles`. External Nginx users should
+apply the login map, zone and rate limit from
+[`docs/external-nginx-ticket-pilot.conf`](docs/external-nginx-ticket-pilot.conf).
+Check that `APP_USERNAME` has 1–120 printable characters without surrounding
+spaces and `APP_PASSWORD` fits within 1,024 characters. Invalid settings stop
+startup. No new environment variables or Cloudflare changes are required.
+
 On `/config`, Device sign-in is the final card after Navigation and Workflow.
 The login page also has a default-off **This is a public device** checkbox for
 password sign-in. When selected, TicketPilot signs the user out after 15 minutes

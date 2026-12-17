@@ -2,6 +2,20 @@
 
 Short release notes shown on the authenticated `/changelog` page.
 
+**Pending release — 12.17.2026 — Signing in**
+
+### Added
+
+- TicketPilot now shows how long to wait after repeated sign-in attempts.
+
+### Changed
+
+- Password and Device sign-in have separate retry delays. Signing in successfully clears both.
+
+### Fixed
+
+- Device sign-in shows a retry message when the network is busy.
+
 ## 2.1.1 - 08.19.2026 - Time controls and open-ticket refresh
 
 ### Added

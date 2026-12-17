@@ -24,11 +24,13 @@ from ticket_pilot.security import (
 )
 from ticket_pilot.services.audit import record_audit_event
 from ticket_pilot.services.login_failures import log_successful_login_attempt, reset_login_failure_counter
+from ticket_pilot.services.login_inputs import read_passkey_login, read_passkey_options
 from ticket_pilot.services.login_protection import (
     current_login_lockout,
     record_failed_login_attempt_and_maybe_block,
     record_local_login_lockout,
 )
+from ticket_pilot.services.login_throttles import account_window, admit_login_request, enforce_cooldown, record_account_failure
 from ticket_pilot.services.passkeys import (
     PasskeyError,
     begin_passkey_authentication,
@@ -36,6 +38,7 @@ from ticket_pilot.services.passkeys import (
     delete_passkey_credential,
     finish_passkey_authentication,
     finish_passkey_registration,
+    resolve_login_credential,
 )
 from ticket_pilot.services.support_contact import application_settings_from_request, disabled_account_message
 from ticket_pilot.services.users import WebUserError, get_enabled_web_user_by_id_or_raise, mark_web_user_login_succeeded
@@ -187,30 +190,33 @@ async def passkey_delete(
     return RedirectResponse(url="/config#passkeys", status_code=303)
 
 
-@router.post("/login/passkey/options")
-async def passkey_login_options(request: Request) -> JSONResponse:
+@router.post("/login/passkey/options", dependencies=[Depends(read_passkey_options)])
+def passkey_login_options(request: Request, database_session: Session = Depends(get_database_session)) -> JSONResponse:
     """Return browser WebAuthn options for passkey login."""
 
-    validate_csrf_header(request)
+    admit_login_request(database_session, request)
     try:
-        options = begin_passkey_authentication(request)
+        options = begin_passkey_authentication(request, application_settings_from_request(request))
     except PasskeyError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=status.HTTP_400_BAD_REQUEST)
     return JSONResponse({"publicKey": options})
 
 
 @router.post("/login/passkey/verify")
-async def passkey_login_verify(
+def passkey_login_verify(
     request: Request,
+    credential_payload: dict[str, Any] = Depends(read_passkey_login),
     database_session: Session = Depends(get_database_session),
 ) -> JSONResponse:
     """Verify a passkey assertion and create a managed-user session."""
 
-    validate_csrf_header(request)
+    admit_login_request(database_session, request)
+    application_settings = application_settings_from_request(request)
     lockout_state = current_login_lockout(
         database_session,
         request,
         submitted_username="passkey",
+        application_settings=application_settings,
     )
     if lockout_state.locked:
         record_local_login_lockout(
@@ -227,65 +233,33 @@ async def passkey_login_verify(
                 "fallback": "password",
             },
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(lockout_state.remaining_seconds)},
         )
 
+    window = None
     try:
-        credential_payload = await _json_payload(request)
-        authentication = finish_passkey_authentication(database_session, request, credential_payload)
-        web_user = authentication.web_user
-        public_device = bool(credential_payload.get("public_device"))
-        reset_login_failure_counter(database_session, request, submitted_username="passkey")
-        reset_login_failure_counter(database_session, request, submitted_username=web_user.username)
-        password_change_required = bool(web_user.password_must_change)
-        mark_web_user_login_succeeded(web_user)
-        login_web_user_session(
-            request,
-            username=web_user.username,
-            web_user_id=web_user.id,
-            authentication_method=PASSKEY_AUTH_METHOD,
-            password_change_required=password_change_required,
-            public_device=public_device,
-        )
-        log_successful_login_attempt(
+        challenge, credential = resolve_login_credential(database_session, request, credential_payload["rawId"])
+        window = account_window(database_session, request, credential.web_user.username)
+        enforce_cooldown(database_session, request, window, PASSKEY_AUTH_METHOD, actor="passkey")
+        authentication = finish_passkey_authentication(
             database_session,
             request,
-            username=web_user.username,
-            user_kind="web_user",
-            web_user_id=web_user.id,
-            authentication_method=PASSKEY_AUTH_METHOD,
+            credential_payload,
+            challenge=challenge,
+            credential=credential,
+            application_settings=application_settings,
         )
-        add_flash_message(request, "Signed in with device sign-in.", "success")
-        record_audit_event(
-            database_session,
-            actor=web_user.username,
-            action="auth.passkey.login.succeeded",
-            request=request,
-            details={
-                "web_user_id": web_user.id,
-                "credential_row_id": authentication.credential.id,
-                "temporary_credential_change_required": password_change_required,
-                "public_device": public_device,
-            },
-        )
-        database_session.commit()
-        return JSONResponse(
-            {
-                "authenticated": True,
-                "redirect_url": "/config?password_required=1" if password_change_required else "/work",
-            }
-        )
-    except (HTTPException, PasskeyError) as exc:
-        database_session.rollback()
-        error_detail = str(getattr(exc, "detail", exc))
-        response_detail = error_detail
-        if error_detail == "This user account is disabled.":
-            response_detail = disabled_account_message(application_settings_from_request(request))
+    except PasskeyError as exc:
+        # Only resolved credentials with a pending challenge can accrue an
+        # account failure. Unknown credentials still use the existing IP limits.
+        if window is not None:
+            record_account_failure(window, PASSKEY_AUTH_METHOD)
         record_audit_event(
             database_session,
             actor="passkey",
             action="auth.passkey.login.failed",
             request=request,
-            details={"error": error_detail},
+            details={"reason": exc.reason},
         )
         record_failed_login_attempt_and_maybe_block(
             database_session,
@@ -293,10 +267,52 @@ async def passkey_login_verify(
             submitted_username="passkey",
             submitted_password="",
             reason="passkey_failed",
+            application_settings=application_settings,
         )
         database_session.commit()
-        status_code = exc.status_code if isinstance(exc, HTTPException) else status.HTTP_400_BAD_REQUEST
-        return JSONResponse(
-            {"detail": response_detail, "fallback": "password"},
-            status_code=status_code,
-        )
+        detail = disabled_account_message(application_settings) if exc.reason == "account_disabled" else str(exc)
+        return JSONResponse({"detail": detail, "fallback": "password"}, status_code=status.HTTP_400_BAD_REQUEST)
+
+    database_session.delete(window)
+    web_user = authentication.web_user
+    public_device = bool(credential_payload.get("public_device"))
+    reset_login_failure_counter(database_session, request, submitted_username="passkey")
+    reset_login_failure_counter(database_session, request, submitted_username=web_user.username)
+    password_change_required = bool(web_user.password_must_change)
+    mark_web_user_login_succeeded(web_user)
+    log_successful_login_attempt(
+        database_session,
+        request,
+        username=web_user.username,
+        user_kind="web_user",
+        web_user_id=web_user.id,
+        authentication_method=PASSKEY_AUTH_METHOD,
+    )
+    record_audit_event(
+        database_session,
+        actor=web_user.username,
+        action="auth.passkey.login.succeeded",
+        request=request,
+        details={
+            "web_user_id": web_user.id,
+            "credential_row_id": authentication.credential.id,
+            "temporary_credential_change_required": password_change_required,
+            "public_device": public_device,
+        },
+    )
+    database_session.commit()
+    login_web_user_session(
+        request,
+        username=web_user.username,
+        web_user_id=web_user.id,
+        authentication_method=PASSKEY_AUTH_METHOD,
+        password_change_required=password_change_required,
+        public_device=public_device,
+    )
+    add_flash_message(request, "Signed in with device sign-in.", "success")
+    return JSONResponse(
+        {
+            "authenticated": True,
+            "redirect_url": "/config?password_required=1" if password_change_required else "/work",
+        }
+    )

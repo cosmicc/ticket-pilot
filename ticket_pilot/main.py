@@ -26,6 +26,8 @@ from ticket_pilot.services.database_availability import (
     DatabaseAvailabilityMonitor,
     startup_migrations_are_pending,
 )
+from ticket_pilot.services.login_inputs import validate_login_settings
+from ticket_pilot.services.login_throttles import LoginThrottled
 from ticket_pilot.session_timeout import SessionTimeoutMiddleware
 from ticket_pilot.ui import static_asset_version, template_context, templates
 
@@ -134,6 +136,7 @@ def validate_runtime_settings(application_settings: Settings) -> None:
 
     uses_development_app_password = application_settings.app_password == DEVELOPMENT_APP_PASSWORD
     uses_development_secret = application_settings.app_secret_key == DEVELOPMENT_SECRET_KEY
+    validate_login_settings(application_settings)
     _validate_password_reset_settings(application_settings)
     if not application_settings.is_production:
         return
@@ -206,6 +209,7 @@ async def _http_exception_handler(request: Request, exc: StarletteHTTPException)
 
     status_code = int(exc.status_code)
     authenticated = current_username(request) is not None
+    message = HTML_ERROR_MESSAGES.get(status_code, "TicketPilot could not complete that request.")
     return templates.TemplateResponse(
         request,
         "error.html",
@@ -213,7 +217,7 @@ async def _http_exception_handler(request: Request, exc: StarletteHTTPException)
             request,
             error_code=status_code,
             error_title=HTML_ERROR_TITLES.get(status_code, "Request error"),
-            error_message=HTML_ERROR_MESSAGES.get(status_code, "TicketPilot could not complete that request."),
+            error_message=exc.detail if isinstance(exc, LoginThrottled) else message,
             back_link_href="/work" if authenticated else "/login",
             back_link_label="Back to Work" if authenticated else "Back to Login",
         ),

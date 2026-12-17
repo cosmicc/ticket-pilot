@@ -10,7 +10,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from ticket_pilot.logging_config import redact_sensitive_text
@@ -343,29 +345,28 @@ def increment_login_failure_counter(
 ) -> int:
     """Increment and return the failed-login count for the enforcement IP and username."""
 
-    client_ip = enforcement_client_ip_from_request(request)
-    username = login_counter_username(submitted_username)
-    counter = database_session.scalar(
-        select(LoginFailureCounter)
-        .where(LoginFailureCounter.client_ip == client_ip, LoginFailureCounter.username == username)
-        .limit(1)
-    )
     current_time = datetime.now(UTC)
-    if counter is None:
-        counter = LoginFailureCounter(
-            client_ip=client_ip,
-            username=username,
-            failed_count=0,
-            created_at_utc=current_time,
-            updated_at_utc=current_time,
-        )
-        database_session.add(counter)
-
-    counter.failed_count += 1
-    counter.last_failed_at_utc = current_time
-    counter.updated_at_utc = current_time
-    database_session.flush()
-    return counter.failed_count
+    # Different Device sign-in credentials share the existing IP counter.
+    # Concurrent updates must neither lose failures nor race on the first row.
+    insert = sqlite_insert if database_session.get_bind().dialect.name == "sqlite" else pg_insert
+    statement = insert(LoginFailureCounter).values(
+        client_ip=enforcement_client_ip_from_request(request),
+        username=login_counter_username(submitted_username),
+        failed_count=1,
+        last_failed_at_utc=current_time,
+        created_at_utc=current_time,
+        updated_at_utc=current_time,
+    )
+    return database_session.execute(
+        statement.on_conflict_do_update(
+            index_elements=[LoginFailureCounter.client_ip, LoginFailureCounter.username],
+            set_={
+                "failed_count": LoginFailureCounter.failed_count + 1,
+                "last_failed_at_utc": current_time,
+                "updated_at_utc": current_time,
+            },
+        ).returning(LoginFailureCounter.failed_count)
+    ).scalar_one()
 
 
 def reset_login_failure_counter(
@@ -378,19 +379,12 @@ def reset_login_failure_counter(
 
     client_ip = enforcement_client_ip_from_request(request)
     username = login_counter_username(submitted_username)
-    counter = database_session.scalar(
-        select(LoginFailureCounter)
-        .where(LoginFailureCounter.client_ip == client_ip, LoginFailureCounter.username == username)
-        .limit(1)
-    )
-    if counter is None:
-        return
-
     current_time = datetime.now(UTC)
-    counter.failed_count = 0
-    counter.last_success_at_utc = current_time
-    counter.updated_at_utc = current_time
-    database_session.flush()
+    database_session.execute(
+        update(LoginFailureCounter)
+        .where(LoginFailureCounter.client_ip == client_ip, LoginFailureCounter.username == username)
+        .values(failed_count=0, last_success_at_utc=current_time, updated_at_utc=current_time)
+    )
 
 
 def _login_attempt_statement(*, succeeded: bool, include_hidden_failures: bool):

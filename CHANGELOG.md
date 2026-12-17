@@ -2,6 +2,29 @@
 
 All notable changes to TicketPilot are documented in this file.
 
+**Pending release — 12.17.2026 — Sign-in security**
+
+### Added
+
+- Added separate progressive password and Device sign-in delays after three
+  failures in 15 minutes, plus a shared 30-request-per-minute IP limit in
+  TicketPilot and Nginx. Migration `0031_login_throttles` stores short-lived
+  windows shared by app workers. Older backups restore with empty windows.
+
+### Changed
+
+- Bounded and validated password forms and WebAuthn login requests before
+  verification. Startup checks administrator credential lengths. Update both
+  app and Nginx, including external proxy rules where applicable.
+- A successful sign-in clears both account delays. Existing IP-and-username
+  lockout rules and Cloudflare settings remain in place.
+
+### Fixed
+
+- Preserved exact Unicode credentials in administrator comparisons, made
+  concurrent failure counts atomic and verified Device sign-in assertions
+  before displaying disabled-account notices.
+
 ## 2.1.1 - 08.19.2026 - Time controls and open-ticket refresh
 
 ### Added

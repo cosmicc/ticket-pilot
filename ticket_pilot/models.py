@@ -416,6 +416,20 @@ class PasswordResetRequestCounter(Base):
     )
 
 
+class LoginThrottle(Base):
+    """Short-lived rolling windows shared by sign-in requests on every worker."""
+
+    __tablename__ = "login_throttles"
+
+    key_digest: Mapped[str] = mapped_column(String(64), primary_key=True, comment="Scoped HMAC of the enforcement IP or normalized login name.")
+    events: Mapped[dict[str, list[float]]] = mapped_column(
+        JSON, nullable=False, comment="Bounded UTC epoch seconds for admitted requests or failures by method."
+    )
+    expires_at_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True, comment="UTC time after which the idle row may be removed."
+    )
+
+
 class LoginFailureCounter(Base):
     """Persistent consecutive failed-login count for one enforcement IP and username."""
 

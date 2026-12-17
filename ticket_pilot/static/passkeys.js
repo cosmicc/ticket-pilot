@@ -100,6 +100,15 @@
       },
       body: JSON.stringify(body || {}),
     });
+    // The local proxy can return a branded HTML response before FastAPI
+    // handles a busy sign-in request. Never render that response as markup.
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get("Retry-After"));
+      const wait = Number.isSafeInteger(seconds) && seconds > 0
+        ? `in ${seconds} ${seconds === 1 ? "second" : "seconds"}`
+        : "in a minute";
+      throw new Error(`Too many sign-in attempts. Try again ${wait}.`);
+    }
     const payload = await response.json();
     if (!response.ok) {
       throw new Error(payload.detail || "Device sign-in request failed.");
@@ -222,7 +231,7 @@
         );
         window.location.href = verificationPayload.redirect_url || "/work";
       } catch (error) {
-        setStatus(statusElement, `${error.message || "Device sign-in failed."} Use username and password.`, true);
+        setStatus(statusElement, error.message || "Device sign-in failed. Use username and password.", true);
         delete button.dataset.passkeyLoginBusy;
         updatePublicDeviceButtonState();
       }

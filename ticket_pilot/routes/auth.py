@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ticket_pilot.database import get_database_session
 from ticket_pilot.security import (
+    PASSWORD_AUTH_METHOD,
     SUPER_ADMIN_SESSION_KIND,
     add_flash_message,
     authenticate_username,
@@ -21,11 +22,13 @@ from ticket_pilot.security import (
 )
 from ticket_pilot.services.audit import record_audit_event
 from ticket_pilot.services.login_failures import log_successful_login_attempt, reset_login_failure_counter
+from ticket_pilot.services.login_inputs import PasswordLogin, read_password_login
 from ticket_pilot.services.login_protection import (
     current_login_lockout,
     record_failed_login_attempt_and_maybe_block,
     record_local_login_lockout,
 )
+from ticket_pilot.services.login_throttles import account_window, admit_login_request, enforce_cooldown, record_account_failure
 from ticket_pilot.services.support_contact import application_settings_from_request, disabled_account_message
 from ticket_pilot.services.users import authenticate_web_user_with_status, mark_web_user_login_succeeded
 from ticket_pilot.ui import template_context, templates
@@ -45,22 +48,24 @@ def login_page(request: Request) -> Response:
 
 
 @router.post("/login")
-async def login(
+def login(
     request: Request,
+    credentials: PasswordLogin = Depends(read_password_login),
     database_session: Session = Depends(get_database_session),
 ) -> RedirectResponse:
-    """Authenticate the local application user."""
+    """Run synchronous database and password checks off the event loop."""
 
-    form_data = await request.form()
-    validate_csrf_token(request, str(form_data.get("csrf_token", "")))
-
-    submitted_username = str(form_data.get("username", "")).strip()
-    submitted_password = str(form_data.get("password", ""))
-    public_device = "public_device" in form_data
+    submitted_username = credentials.username
+    submitted_password = credentials.password
+    public_device = credentials.public_device
+    application_settings = application_settings_from_request(request)
+    admit_login_request(database_session, request)
+    window = account_window(database_session, request, submitted_username)
     lockout_state = current_login_lockout(
         database_session,
         request,
         submitted_username=submitted_username,
+        application_settings=application_settings,
     )
     if lockout_state.locked:
         record_local_login_lockout(
@@ -79,9 +84,10 @@ async def login(
         )
         return RedirectResponse(url="/login", status_code=303)
 
-    if authenticate_username(submitted_username) and verify_password(submitted_password):
+    enforce_cooldown(database_session, request, window, PASSWORD_AUTH_METHOD, actor=submitted_username)
+    if authenticate_username(submitted_username, application_settings) and verify_password(submitted_password, application_settings):
+        database_session.delete(window)
         reset_login_failure_counter(database_session, request, submitted_username=submitted_username)
-        login_session(request, submitted_username, public_device=public_device)
         log_successful_login_attempt(
             database_session,
             request,
@@ -97,6 +103,7 @@ async def login(
             details={"username": submitted_username, "user_kind": "super_admin", "public_device": public_device},
         )
         database_session.commit()
+        login_session(request, submitted_username, public_device=public_device)
         add_flash_message(request, "Signed in.", "success")
         return RedirectResponse(url="/users", status_code=303)
 
@@ -107,16 +114,10 @@ async def login(
     )
     web_user = web_user_authentication.user
     if web_user is not None:
+        database_session.delete(window)
         reset_login_failure_counter(database_session, request, submitted_username=web_user.username)
         password_change_required = bool(web_user.password_must_change)
         mark_web_user_login_succeeded(web_user)
-        login_web_user_session(
-            request,
-            username=web_user.username,
-            web_user_id=web_user.id,
-            password_change_required=password_change_required,
-            public_device=public_device,
-        )
         log_successful_login_attempt(
             database_session,
             request,
@@ -139,12 +140,20 @@ async def login(
             },
         )
         database_session.commit()
+        login_web_user_session(
+            request,
+            username=web_user.username,
+            web_user_id=web_user.id,
+            password_change_required=password_change_required,
+            public_device=public_device,
+        )
         if password_change_required:
             add_flash_message(request, "Change your temporary password before using TicketPilot.", "error")
             return RedirectResponse(url="/config?password_required=1", status_code=303)
         add_flash_message(request, "Signed in.", "success")
         return RedirectResponse(url="/work", status_code=303)
 
+    record_account_failure(window, PASSWORD_AUTH_METHOD)
     if web_user_authentication.disabled_user is not None:
         disabled_user = web_user_authentication.disabled_user
         record_audit_event(
@@ -165,9 +174,9 @@ async def login(
             submitted_username=submitted_username,
             submitted_password=submitted_password,
             reason="account_disabled",
+            application_settings=application_settings,
         )
         database_session.commit()
-        application_settings = application_settings_from_request(request)
         add_flash_message(request, disabled_account_message(application_settings), "error")
         return RedirectResponse(url="/login", status_code=303)
 
@@ -184,6 +193,7 @@ async def login(
         submitted_username=submitted_username,
         submitted_password=submitted_password,
         reason="invalid_credentials",
+        application_settings=application_settings,
     )
     database_session.commit()
     add_flash_message(request, "Invalid username or password.", "error")

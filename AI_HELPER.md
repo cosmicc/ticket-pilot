@@ -114,9 +114,11 @@ If an account is disabled, TicketPilot explains that only after the correct
 password or Device sign-in has verified the account. Use the displayed support
 contact when available, or contact the app administrator.
 
-Several failed sign-in attempts can temporarily block additional attempts from
-that location. Wait for the temporary lockout to end or contact the app
-administrator.
+After three failures in 15 minutes, wait 5 seconds. Each additional failure
+doubles the delay up to 2 minutes. Password and Device sign-in have separate
+delays, and a successful sign-in clears both. A busy shared network or a
+longer lockout may still affect sign-in. Follow the displayed wait time.
+Contact the app administrator if the problem continues.
 
 ## Forgot Password
 
