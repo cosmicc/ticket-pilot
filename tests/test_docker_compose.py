@@ -291,8 +291,8 @@ def test_env_example_documents_compose_and_swarm_contracts() -> None:
     assert "For a remote PostgreSQL server, remove `local-db`" in env_example_text
     assert "For an external nginx and" in env_example_text
     assert "remove `bundled-edge`" in env_example_text
-    assert "TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:2.0.0" in env_example_text
-    assert "TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:2.0.0" in env_example_text
+    assert "TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:2.1.2" in env_example_text
+    assert "TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:2.1.2" in env_example_text
     assert "TICKET_PILOT_SWARM_STORAGE_PATH=/mnt/swarm-storage/ticket-pilot" in env_example_text
     assert "TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:dev" in env_example_text
     assert "TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:dev" in env_example_text
@@ -420,8 +420,8 @@ def test_readme_documents_compose_edge_and_swarm_deployment() -> None:
 
     assert "COMPOSE_PROFILES=local-db,bundled-edge" in readme_text
     assert "COMPOSE_PROFILES=local-db" in readme_text
-    assert "TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:2.0.0" in readme_text
-    assert "TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:2.0.0" in readme_text
+    assert "TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:2.1.2" in readme_text
+    assert "TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:2.1.2" in readme_text
     assert "TICKET_PILOT_SWARM_STORAGE_PATH=/mnt/swarm-storage/ticket-pilot" in readme_text
     assert "TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:dev" in readme_text
     assert "TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:dev" in readme_text

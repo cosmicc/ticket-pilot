@@ -373,8 +373,8 @@ deploying these stack files; the former image namespace is no longer used.
 Production should pin a version published from `main`:
 
 ```bash
-export TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:2.0.0
-export TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:2.0.0
+export TICKET_PILOT_APP_IMAGE=ghcr.io/cosmicc/ticket-pilot-app:2.1.2
+export TICKET_PILOT_NGINX_IMAGE=ghcr.io/cosmicc/ticket-pilot-nginx:2.1.2
 export TICKET_PILOT_SWARM_STORAGE_PATH=/mnt/swarm-storage/ticket-pilot
 export DATABASE_URL=postgresql+psycopg://ticket_pilot:<password>@postgres.example.com:5432/ticket_pilot
 export CLOUDFLARE_TUNNEL_TOKEN=<token>
@@ -739,7 +739,7 @@ Set these passkey variables for production when needed:
 
 TicketPilot uses source-controlled semantic versioning. The runtime version is
 defined in `ticket_pilot/version.py`, mirrored in `pyproject.toml` and the root
-`VERSION` file, and is currently `v2.1.1`. Version history starts at `v1.0.0`.
+`VERSION` file, and is currently `v2.1.2`. Version history starts at `v1.0.0`.
 
 Authenticated pages show a Help button in the shared header. `/help` starts
 with **Ask AI for help**, shows **Operational Status**, then shows the current
@@ -763,7 +763,7 @@ changelog views use the same authenticated session, shared theme variables,
 and responsive layout system as the rest of the app.
 When Docker/runtime `DEV_BUILD=true`, the authenticated Help button is yellow
 on desktop and phone layouts, and `/help` shows the current version with `DEV`,
-such as `v2.1.1 DEV`.
+such as `v2.1.2 DEV`.
 
 ## Provider Modes
 

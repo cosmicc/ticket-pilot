@@ -2,10 +2,11 @@
 
 All notable changes to TicketPilot are documented in this file.
 
-**Pending release — 12.17.2026 — Sign-in security**
+## 2.1.2 - 12.17.2026 - Sign-in security, time controls, and ticket refresh
 
 ### Added
 
+- Included the Open Tickets refresh action in Work and Review from the 2.1.1 development build.
 - Added separate progressive password and Device sign-in delays after three
   failures in 15 minutes, plus a shared 30-request-per-minute IP limit in
   TicketPilot and Nginx. Migration `0031_login_throttles` stores short-lived
@@ -13,6 +14,7 @@ All notable changes to TicketPilot are documented in this file.
 
 ### Changed
 
+- Preserved manually selected times on location changes and enforced minimum durations at submission.
 - Bounded and validated password forms and WebAuthn login requests before
   verification. Startup checks administrator credential lengths. Update both
   app and Nginx, including external proxy rules where applicable.
@@ -21,6 +23,7 @@ All notable changes to TicketPilot are documented in this file.
 
 ### Fixed
 
+- Kept duration displays in sync with rapid edits by serializing time autosaves.
 - Preserved exact Unicode credentials in administrator comparisons, made
   concurrent failure counts atomic and verified Device sign-in assertions
   before displaying disabled-account notices.

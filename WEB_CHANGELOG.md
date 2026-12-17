@@ -2,18 +2,21 @@
 
 Short release notes shown on the authenticated `/changelog` page.
 
-**Pending release — 12.17.2026 — Signing in**
+## 2.1.2 - 12.17.2026 - Sign-in security, time controls, and ticket refresh
 
 ### Added
 
+- Use **Refresh** to check for new open tickets and assigned project tasks.
 - TicketPilot now shows how long to wait after repeated sign-in attempts.
 
 ### Changed
 
+- Switching between Remote and On-Site keeps your times. Minimum durations are checked when you submit.
 - Password and Device sign-in have separate retry delays. Signing in successfully clears both.
 
 ### Fixed
 
+- Work Duration now follows rapid edits to start and end times.
 - Device sign-in shows a retry message when the network is busy.
 
 ## 2.1.1 - 08.19.2026 - Time controls and open-ticket refresh
