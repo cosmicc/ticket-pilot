@@ -376,6 +376,12 @@
               {% endif %}
             </div>
             <p class="muted-text passkey-status" data-passkey-register-status aria-live="polite"></p>
+            {% if not public_device_session and passkey_credentials %}
+              <label class="checkbox-label">
+                <input type="checkbox" data-auto-sign-in>
+                Try Device sign-in automatically in this browser
+              </label>
+            {% endif %}
             {% if passkey_credentials %}
               <div class="passkey-list" aria-label="Registered passkeys">
                 {% for credential in passkey_credentials %}

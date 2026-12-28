@@ -1046,3 +1046,11 @@ class SubmissionAttempt(Base):
     created_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     __table_args__ = (Index("ix_submission_attempts_job_created_at", "job_id", "created_at_utc"),)
+
+
+class CleanupSettings(Base):
+    """Deployment-local, non-secret AI preferences managed by the config super admin."""
+
+    __tablename__ = "cleanup_settings"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    options: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)

@@ -2,6 +2,24 @@
 
 All notable changes to TicketPilot are documented in this file.
 
+## 2.2.0 - 12.28.2026 - Review filters, live hours, and Device sign-in
+
+### Added
+
+- Added Today and Week filters to Review and clipboard controls for Autotask ticket numbers.
+- Added opt-in automatic WebAuthn sign-in and session checks that do not refresh public-device inactivity.
+- Added super-admin AI Cleanup settings under Users. Migration 0032 stores shared options outside portable backups.
+
+### Changed
+
+- Removed Cleanup options from Compose and both Swarm stacks. Re-enter options and enable cleanup after upgrading.
+  Keep provider keys on the server. AI Help remains separate.
+
+### Fixed
+
+- Excluded rejected work and notes from hours, avoided inflated backdated active previews, and updated
+  Work and Review totals as times, dates, and entry types change.
+
 ## 2.1.2 - 12.17.2026 - Sign-in security, time controls, and ticket refresh
 
 ### Added

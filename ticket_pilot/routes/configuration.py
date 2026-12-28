@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from ticket_pilot.config import settings
 from ticket_pilot.database import get_database_session
 from ticket_pilot.enums import NavigationApp
-from ticket_pilot.models import WebUser
+from ticket_pilot.models import CleanupSettings, WebUser
 from ticket_pilot.security import (
     SESSION_PASSWORD_CHANGE_REQUIRED_KEY,
     SESSION_SHOW_PASSKEY_SETUP_PROMPT_KEY,
@@ -20,10 +21,12 @@ from ticket_pilot.security import (
     logout_session,
     public_device_session_enabled,
     require_authenticated_username,
+    require_super_admin,
     validate_csrf_header,
     validate_csrf_token,
 )
 from ticket_pilot.services.audit import record_audit_event
+from ticket_pilot.services.cleanup_settings import CleanupOptions, cleanup_settings
 from ticket_pilot.services.passkeys import list_passkey_credentials_for_user
 from ticket_pilot.services.preferences import (
     HIGHLIGHT_OPTIONS,
@@ -294,3 +297,41 @@ async def change_password(
         return RedirectResponse(url="/config?password_required=1" if request.session.get(SESSION_PASSWORD_CHANGE_REQUIRED_KEY) else "/config", status_code=303)
 
     return RedirectResponse(url="/work" if was_password_change_required else "/config", status_code=303)
+
+
+@router.get("/ai-cleanup")
+def cleanup_page(request: Request, database_session: Session = Depends(get_database_session)) -> Response:
+    """Expose shared settings only to the config super admin."""
+    require_super_admin(request)
+    effective = cleanup_settings(database_session, request.app.state.application_settings)
+    options = {name: getattr(effective, name) for name in CleanupOptions.model_fields}
+    return templates.TemplateResponse(
+        request, "cleanup.html", template_context(request, database_session=database_session, options=options)
+    )
+
+
+@router.post("/ai-cleanup")
+async def save_cleanup_page(request: Request, database_session: Session = Depends(get_database_session)) -> Response:
+    """Save the entire validated configuration atomically and audit only safe metadata."""
+    actor = require_super_admin(request)
+    form = dict(await request.form())
+    validate_csrf_token(request, str(form.pop("csrf_token", "")))
+    try:
+        options = CleanupOptions.model_validate(form)
+    except ValidationError as exc:
+        fields = ", ".join(str(error["loc"][0]) for error in exc.errors() if error["loc"] and error["loc"][0] in CleanupOptions.model_fields)
+        add_flash_message(request, f"Settings not saved. Check {fields or 'the submitted options'}.", "error")
+    else:
+        runtime = request.app.state.application_settings
+        keys = {"gemini": runtime.gemini_api_key, "grok": runtime.groq_api_key}
+        if options.ai_cleanup_enabled and not keys.get(options.ai_cleanup_provider, True):
+            add_flash_message(request, "Settings not saved. Configure the selected provider’s server API key first.", "error")
+        else:
+            database_session.merge(CleanupSettings(id=1, options=options.model_dump()))
+            record_audit_event(
+                database_session, actor=actor, action="config.cleanup.updated", request=request,
+                details={"provider": options.ai_cleanup_provider, "enabled": options.ai_cleanup_enabled},
+            )
+            database_session.commit()
+            add_flash_message(request, "AI Cleanup settings saved for all users.", "success")
+    return RedirectResponse(url="/config/ai-cleanup", status_code=303)

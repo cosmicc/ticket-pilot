@@ -45,7 +45,7 @@
         </label>
       </form>
       <div class="passkey-login-panel" data-passkey-login-panel>
-        <button class="secondary-button full-width" type="button" data-passkey-login-button>
+        <button class="secondary-button full-width" type="button" data-passkey-login-button{% if skip_auto_sign_in %} data-skip-auto="true"{% endif %}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="11" width="18" height="10" rx="2"></rect>
             <path d="M7 11V8a5 5 0 0 1 10 0v3"></path>

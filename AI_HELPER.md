@@ -1123,3 +1123,27 @@ and summary.
 **Work in Progress**
 
 An active local TicketPilot record that has started but has not been finished.
+
+## Review dates, copying, and sign-in
+
+Tap **Today** or **Week** in Review to filter by job date. The outlined card
+and Filtered banner show the active period. **Show all dates** clears it.
+Uncheck **Hide submitted entries** to include submitted work. The totals
+always cover the full period, even when rows are hidden. Weeks run Monday
+through Sunday in Detroit time. Active previews, unsubmitted and submitted
+time count. Notes and rejected work do not. Editing times updates the preview
+immediately. Confirm the save status before leaving.
+
+Tap a ticket number to copy it. Tap elsewhere on the row to open or select it.
+If clipboard permission is blocked, copy the selected number manually.
+
+After registering a passkey, open **Config → Device sign-in** and check
+**Try Device sign-in automatically in this browser** on a private device.
+The browser still asks you to unlock. Cancel to use your password. Signing
+out skips the automatic attempt on the next login screen. When your session
+expires, TicketPilot returns to sign-in. Unsaved text may be lost. Check the
+last saved notes after signing back in.
+
+AI Cleanup settings are shared. Ask your administrator to change the provider,
+model, instructions, or limits. Only use AI Cleanup when you intend to send
+the notes for processing.

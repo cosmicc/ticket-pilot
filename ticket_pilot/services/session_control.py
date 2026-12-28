@@ -25,6 +25,7 @@ from ticket_pilot.time_utils import ensure_utc, now_utc
 
 PASSWORD_CHANGE_ALLOWED_REQUESTS = {
     ("GET", "/config"),
+    ("GET", "/session/status"),
     ("POST", "/config/password"),
     ("POST", "/logout"),
 }

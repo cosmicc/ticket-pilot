@@ -303,25 +303,21 @@ activity.
 Raw audio must not be stored by default. If audio retention is ever added, it
 must be explicit, configurable, documented, access-controlled, and auditable.
 
-AI summary cleanup sends job summary text to the configured provider only when
-`AI_CLEANUP_ENABLED=true` and `AI_CLEANUP_PROVIDER` is `gemini`, `grok`,
-`ollama`, or `lm_studio`. Treat summary text as customer/work data. The server
-must validate authentication and CSRF, bound input length, keep API keys,
-provider URLs, and cleanup instructions server-side in Docker or environment
-variables, constrain Ollama and LM Studio cleanup URLs to loopback or
-private-network endpoints, send
-`AI_CLEANUP_INSTRUCTIONS` through the provider instruction field, and audit
-only metadata such as provider, model, source, and text lengths. Gemini cleanup
-uses the same OpenAI-compatible `GEMINI_API_BASE` endpoint setting as AI Help
-while keeping `GEMINI_CLEANUP_MODEL` separate from the Help model and
-`AI_CLEANUP_INSTRUCTIONS` separate from `AI_HELP_INSTRUCTIONS`. Do not store
-raw cleanup prompts or full cleaned/uncleaned summaries in audit details.
+Treat summary text as customer/work data. Require authentication and CSRF,
+check job ownership and the enabled flag, and bound the input before sending
+anything to Gemini, GroqCloud, Ollama, or LM Studio. Send cleanup instructions
+through the provider instruction field and audit only safe metadata.
+Only the config super admin manages shared AI Cleanup options under
+`/config/ai-cleanup`. Keep API keys in server secrets, restrict cloud
+destinations to provider origins and local models to private endpoints,
+and keep prompts, URLs and summaries out of audit records. Keep cleanup
+settings separate from AI Help and portable backups.
 After a successful cleanup, the UI may store the pre-cleanup summary on the job
 only for the explicit **Revert cleanup** workflow. That stored customer/work
 text must not be copied into audit details or diagnostics, and it should be
 cleared when the user reverts cleanup or the cleaned notes are successfully
 finalized in Autotask. Stale cleanup undo text must also be cleared after
-`AI_CLEANUP_REVERT_RETENTION_HOURS`, defaulting to 24 hours, so the app does
+the configured retention period, defaulting to 24 hours, so the app does
 not retain extra customer/work text indefinitely.
 
 The Help assistant sends authenticated end-user support questions and bounded
@@ -805,7 +801,7 @@ must mark the Help navigation button in yellow so dev instances are visually
 distinct from production without adding a separate pill. Full-browser
 authenticated headers also show the version under the left-side TicketPilot
 title, using `vX.Y.Z-DEV` for dev builds. The Help page itself must show the
-current version with `DEV`, such as `v2.1.2 DEV`.
+current version with `DEV`, such as `v2.2.0 DEV`.
 
 On phone-sized authenticated layouts, the top bar hides the brand mark and the
 desktop logout control. It shows compact route and status icons on the left,

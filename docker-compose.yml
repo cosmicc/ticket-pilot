@@ -86,25 +86,10 @@ services:
       FASTER_WHISPER_REMOTE_URL: ${FASTER_WHISPER_REMOTE_URL:-}
       FASTER_WHISPER_REMOTE_API_KEY: ${FASTER_WHISPER_REMOTE_API_KEY:-}
       FASTER_WHISPER_REMOTE_TIMEOUT_SECONDS: ${FASTER_WHISPER_REMOTE_TIMEOUT_SECONDS:-120}
-      AI_CLEANUP_ENABLED: ${AI_CLEANUP_ENABLED:-false}
-      AI_CLEANUP_PROVIDER: ${AI_CLEANUP_PROVIDER:-gemini}
-      AI_CLEANUP_TIMEOUT_SECONDS: ${AI_CLEANUP_TIMEOUT_SECONDS:-20}
-      AI_CLEANUP_MAX_INPUT_CHARS: ${AI_CLEANUP_MAX_INPUT_CHARS:-12000}
-      AI_CLEANUP_REVERT_RETENTION_HOURS: ${AI_CLEANUP_REVERT_RETENTION_HOURS:-24}
-      AI_CLEANUP_INSTRUCTIONS: ${AI_CLEANUP_INSTRUCTIONS:-Clean up MSP work-summary notes for an Autotask time entry. Preserve the technical facts, customer impact, ticket context, and any leading Remote or On-Site prefix. Improve grammar, punctuation, capitalization, and readability. Do not invent work, parts, durations, ticket numbers, root causes, customer approvals, or follow-up actions. Return only the cleaned summary text with no markdown, title, explanation, or surrounding quotes.}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_API_BASE: ${GEMINI_API_BASE:-https://generativelanguage.googleapis.com/v1beta/openai/}
-      GEMINI_CLEANUP_MODEL: ${GEMINI_CLEANUP_MODEL:-gemini-3.5-flash}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROK_API_KEY: ${GROK_API_KEY:-}
-      GROQ_CLEANUP_MODEL: ${GROQ_CLEANUP_MODEL:-}
-      GROK_CLEANUP_MODEL: ${GROK_CLEANUP_MODEL:-}
-      GROQ_CLEANUP_API_BASE_URL: ${GROQ_CLEANUP_API_BASE_URL:-}
-      GROK_CLEANUP_API_BASE_URL: ${GROK_CLEANUP_API_BASE_URL:-}
-      OLLAMA_CLEANUP_MODEL: ${OLLAMA_CLEANUP_MODEL:-llama3.1}
-      OLLAMA_CLEANUP_API_BASE_URL: ${OLLAMA_CLEANUP_API_BASE_URL:-http://host.docker.internal:11434/api}
-      LM_STUDIO_CLEANUP_MODEL: ${LM_STUDIO_CLEANUP_MODEL:-local-model}
-      LM_STUDIO_CLEANUP_API_BASE_URL: ${LM_STUDIO_CLEANUP_API_BASE_URL:-http://host.docker.internal:1234/v1}
       LM_STUDIO_API_KEY: ${LM_STUDIO_API_KEY:-}
       AI_HELP_ENABLED: ${AI_HELP_ENABLED:-false}
       AI_HELP_PROVIDER: ${AI_HELP_PROVIDER:-gemini}

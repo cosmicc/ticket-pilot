@@ -1,6 +1,26 @@
 (function () {
   "use strict";
 
+  // Browsers do not expose a list of stored passkeys. Remember only consent
+  // for this origin, never a credential or account identifier.
+  const preference = "ticketpilot.autoSignIn";
+  function autoSignInEnabled() {
+    try { return window.localStorage.getItem(preference) === "on"; }
+    catch { return false; }
+  }
+
+  const toggle = document.querySelector("[data-auto-sign-in]");
+  if (toggle) {
+    toggle.checked = autoSignInEnabled();
+    toggle.addEventListener("change", () => {
+      try { window.localStorage.setItem(preference, toggle.checked ? "on" : "off"); }
+      catch {
+        toggle.checked = false;
+        setStatus(document.querySelector("[data-passkey-register-status]"), "Browser storage is unavailable.", true);
+      }
+    });
+  }
+
   function csrfToken() {
     const csrfMeta = document.querySelector("meta[name='csrf-token']");
     return csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
@@ -204,8 +224,8 @@
       return;
     }
 
-    button.addEventListener("click", async () => {
-      if (publicDeviceLoginSelected()) {
+    async function signIn() {
+      if (publicDeviceLoginSelected() || button.disabled) {
         updatePublicDeviceButtonState();
         return;
       }
@@ -215,6 +235,7 @@
       setStatus(statusElement, "Waiting for device unlock...", false);
       try {
         const optionsPayload = await postJSON("/login/passkey/options");
+        if (publicDeviceLoginSelected()) throw new Error("Use your password on a public device.");
         const credential = await navigator.credentials.get({
           publicKey: requestOptionsFromJSON(optionsPayload.publicKey),
         });
@@ -222,6 +243,7 @@
           throw new Error("Device sign-in was canceled.");
         }
 
+        if (publicDeviceLoginSelected()) throw new Error("Use your password on a public device.");
         const verificationPayload = await postJSON(
           "/login/passkey/verify",
           {
@@ -235,7 +257,12 @@
         delete button.dataset.passkeyLoginBusy;
         updatePublicDeviceButtonState();
       }
-    });
+    }
+
+    button.addEventListener("click", signIn);
+    if (autoSignInEnabled() && button.dataset.skipAuto !== "true" && !publicDeviceLoginSelected()) {
+      void signIn();
+    }
   }
 
   document.querySelectorAll("[data-passkey-register-button]").forEach(initializePasskeyRegistration);

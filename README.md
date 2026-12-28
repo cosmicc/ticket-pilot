@@ -636,7 +636,13 @@ is removed and installed again.
 Local app sessions expire after `APP_SESSION_TIMEOUT_HOURS`, defaulting to
 `12`. The value is measured in hours and is used for both the signed session
 cookie lifetime and server-side login timestamp checks. After it expires, users
-must sign in again.
+must sign in again. Authenticated pages check the remaining lifetime on
+resume, at expiry, and every 30 seconds for revocations. The status probe
+does not count as public-device activity. In Config → Device sign-in,
+registered users can enable an automatic passkey attempt for this browser.
+The browser remembers only the preference. Explicit logout skips the next
+automatic attempt. Password sign-in stays available.
+
 The config super admin can also use Diagnostics to log out all managed web
 users without ending the current super-admin session. Disabled managed web-user
 accounts are signed out on their next request and, after the correct password is
@@ -739,7 +745,7 @@ Set these passkey variables for production when needed:
 
 TicketPilot uses source-controlled semantic versioning. The runtime version is
 defined in `ticket_pilot/version.py`, mirrored in `pyproject.toml` and the root
-`VERSION` file, and is currently `v2.1.2`. Version history starts at `v1.0.0`.
+`VERSION` file, and is currently `v2.2.0`. Version history starts at `v1.0.0`.
 
 Authenticated pages show a Help button in the shared header. `/help` starts
 with **Ask AI for help**, shows **Operational Status**, then shows the current
@@ -763,7 +769,7 @@ changelog views use the same authenticated session, shared theme variables,
 and responsive layout system as the rest of the app.
 When Docker/runtime `DEV_BUILD=true`, the authenticated Help button is yellow
 on desktop and phone layouts, and `/help` shows the current version with `DEV`,
-such as `v2.1.2 DEV`.
+such as `v2.2.0 DEV`.
 
 ## Provider Modes
 
@@ -851,76 +857,23 @@ recordings.
 
 ### AI Summary Cleanup
 
-AI summary cleanup is separate from speech-to-text. It sends the current
-editable summary text to the configured AI provider through the TicketPilot
-server, then replaces the summary textarea with the cleaned text returned by
-that provider.
+Sign in as the config super admin and open **Users → AI Cleanup settings**.
+Run migration `0032_cleanup_settings` before serving traffic. The supplied
+stacks no longer pass cleanup variables. Copy any old custom values into
+the form and explicitly enable cleanup after upgrading. Direct installations
+still use legacy environment values as initial defaults until the first save.
 
-The feature is disabled by default. Configure it in Docker or `.env`:
+Save the provider, model names, base URLs, instructions, timeout (20 seconds
+by default), input limit (12,000 characters), and undo window (24 hours).
+All technicians share these settings. Reload open pages to see button changes.
+The app reads settings on each cleanup request. A portable backup or restore
+leaves these deployment-specific options untouched. Record them separately.
 
-- `AI_CLEANUP_ENABLED=true`
-- `AI_CLEANUP_PROVIDER=gemini`, `grok`, `ollama`, or `lm_studio`
-- `AI_CLEANUP_TIMEOUT_SECONDS`, default `20`
-- `AI_CLEANUP_MAX_INPUT_CHARS`, default `12000`
-- `AI_CLEANUP_INSTRUCTIONS`
-
-TicketPilot sends `AI_CLEANUP_INSTRUCTIONS` through the provider's instruction
-channel, such as the system message or local-provider system field. The visible
-summary prompt contains the cleanup task, minimal job context, and the summary
-text without duplicating those configured instructions.
-
-For Gemini free-tier cleanup, configure:
-
-- `GEMINI_API_KEY`
-- `GEMINI_CLEANUP_MODEL`, default `gemini-3.5-flash`
-- `GEMINI_API_BASE`, default `https://generativelanguage.googleapis.com/v1beta/openai/`
-
-Gemini cleanup uses the same OpenAI-compatible `GEMINI_API_BASE` endpoint
-setting as AI Help while keeping `GEMINI_CLEANUP_MODEL` and
-`AI_CLEANUP_INSTRUCTIONS` separate from the Help model and support prompt.
-
-For GroqCloud free/start-plan cleanup, configure:
-
-- `GROQ_API_KEY`
-- `GROQ_CLEANUP_MODEL`, default `llama-3.1-8b-instant`
-- `GROQ_CLEANUP_API_BASE_URL`, default `https://api.groq.com/openai/v1`
-
-The provider value `grok` uses GroqCloud. `GROK_API_KEY`,
-`GROK_CLEANUP_MODEL`, and `GROK_CLEANUP_API_BASE_URL` are accepted as
-compatibility fallbacks, but the `GROQ_*` names match Groq's official docs.
-
-For Ollama cleanup on loopback or a private LAN, configure:
-
-- `OLLAMA_CLEANUP_MODEL`, default `llama3.1`
-- `OLLAMA_CLEANUP_API_BASE_URL`, default `http://127.0.0.1:11434/api` for
-  non-Docker runs
-
-For Docker Compose, `.env.example` and `docker-compose.yml` default the Ollama
-URL to `http://host.docker.internal:11434/api` so the app container can reach
-an Ollama process running on the same host. The selected model must already be
-available to that Ollama server. To use an Ollama server elsewhere on the
-private network, set the base URL to that server's private IP and API path, for
-example `OLLAMA_CLEANUP_API_BASE_URL=http://172.25.1.99:11234/api`. TicketPilot
-appends `/generate` to that base URL. If TicketPilot is running in Docker, the
-Ollama server must listen on an interface reachable from the app container; keep
-firewall rules tight and do not expose the model server publicly.
-
-For LM Studio cleanup on loopback or a private LAN, configure:
-
-- `LM_STUDIO_CLEANUP_MODEL`, default `local-model`
-- `LM_STUDIO_CLEANUP_API_BASE_URL`, default `http://127.0.0.1:1234/v1` for
-  non-Docker runs
-- `LM_STUDIO_API_KEY`, optional, only if the local LM Studio server requires it
-
-For Docker Compose, `.env.example` and `docker-compose.yml` default the LM
-Studio URL to `http://host.docker.internal:1234/v1`. Set
-`LM_STUDIO_CLEANUP_MODEL` to the model identifier shown by LM Studio for the
-loaded model. To use an LM Studio server elsewhere on the private network, set
-the base URL to that server's private IP and OpenAI-compatible `/v1` path, for
-example `LM_STUDIO_CLEANUP_API_BASE_URL=http://172.25.1.99:11234/v1`.
-TicketPilot appends `/chat/completions` to that base URL. If TicketPilot is running
-in Docker, the LM Studio server must be reachable from the app container; keep
-firewall rules tight and do not expose the model server publicly.
+Keep `GEMINI_API_KEY`, `GROQ_API_KEY`, and optional `LM_STUDIO_API_KEY` on the
+server. Cloud URLs must use the respective official HTTPS origins. AI Help
+continues to use its own configuration. For a model on the Docker host, use
+a reachable address such as `http://host.docker.internal:11434/api` for Ollama
+or `http://host.docker.internal:1234/v1` for LM Studio.
 
 Ollama and LM Studio cleanup URLs are intentionally restricted to loopback,
 Docker host aliases, or private-network IP ranges such as `10.x.x.x`,
@@ -944,7 +897,7 @@ entries can keep a pending cleaned draft across reloads, but Autotask is still
 updated only through **Submit changes**. The app stores the pre-cleanup notes
 on the job only for that explicit revert workflow and clears them after revert
 or successful Autotask finalization. It also clears stale revert text after
-`AI_CLEANUP_REVERT_RETENTION_HOURS`, which defaults to `24`.
+the configured undo window.
 
 AI cleanup requests require the local authenticated session and CSRF token. The
 server sends bounded summary text plus minimal job context to the selected

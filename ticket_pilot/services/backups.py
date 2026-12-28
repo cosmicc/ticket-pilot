@@ -35,7 +35,9 @@ logger = logging.getLogger(__name__)
 BACKUP_FORMAT = "ticket_pilot.full_backup"
 BACKUP_VERSION = 1
 BACKUP_MEDIA_TYPE = "application/gzip"
-BACKUP_TABLES = tuple(Base.metadata.sorted_tables)
+# Deployment endpoints stay local. Diagnostics admins must not read or
+# replace the super-admin configuration through portable backups.
+BACKUP_TABLES = tuple(table for table in Base.metadata.sorted_tables if table.name != "cleanup_settings")
 BACKUP_TABLE_NAMES = tuple(table.name for table in BACKUP_TABLES)
 AUTOMATIC_BACKUP_FILENAME_PREFIX = "ticket-pilot-auto-backup-"
 AUTOMATIC_BACKUP_FILENAME_SUFFIX = ".json.gz"

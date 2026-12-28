@@ -263,8 +263,8 @@ def test_compose_and_swarm_expose_autotask_thread_limit_settings() -> None:
     assert "AUTOTASK_REQUEST_SLOT_TIMEOUT_SECONDS=30" in env_example_text
 
 
-def test_gemini_cleanup_uses_shared_gemini_api_base_setting() -> None:
-    """Gemini cleanup should not expose a separate base URL setting."""
+def test_cleanup_options_are_managed_in_the_ui() -> None:
+    """Deployment templates keep provider secrets and AI Help settings only."""
 
     compose_text = COMPOSE_FILE.read_text(encoding="utf-8")
     swarm_text = SWARM_FILE.read_text(encoding="utf-8")
@@ -273,11 +273,11 @@ def test_gemini_cleanup_uses_shared_gemini_api_base_setting() -> None:
 
     for deployment_text in (compose_text, swarm_text, dev_swarm_text):
         assert "GEMINI_API_BASE: ${GEMINI_API_BASE:-https://generativelanguage.googleapis.com/v1beta/openai/}" in deployment_text
-        assert "GEMINI_CLEANUP_MODEL: ${GEMINI_CLEANUP_MODEL:-gemini-3.5-flash}" in deployment_text
+        assert "CLEANUP_" not in deployment_text
         assert "GEMINI_CLEANUP_API_BASE_URL" not in deployment_text
 
     assert "GEMINI_API_BASE=https://generativelanguage.googleapis.com/v1beta/openai/" in env_example_text
-    assert "GEMINI_CLEANUP_MODEL=gemini-3.5-flash" in env_example_text
+    assert "CLEANUP_" not in env_example_text
     assert "GEMINI_CLEANUP_API_BASE_URL" not in env_example_text
 
 

@@ -40,6 +40,7 @@ from ticket_pilot.services.autotask import (
     get_autotask_provider,
     is_customer_note_added_ticket_status,
 )
+from ticket_pilot.services.cleanup_settings import cleanup_settings
 from ticket_pilot.services.jobs import (
     MAX_ACTIVE_JOBS,
     JobWorkflowError,
@@ -58,8 +59,10 @@ from ticket_pilot.services.jobs import (
     get_job_or_raise,
     hidden_service_call_project_task_ids_for_web_user,
     hidden_service_call_ticket_numbers_for_web_user,
+    job_time_entry_duration_minutes,
     list_active_jobs_for_web_user,
     list_jobs_for_hour_totals,
+    local_week_start,
     mark_job_transcription_failed,
     minimum_time_entry_duration_minutes,
     revert_ai_cleanup_summary,
@@ -779,9 +782,10 @@ def home_page(
             ),
         )
 
+    cleanup_config = cleanup_settings(database_session, request.app.state.application_settings)
     if expire_stale_ai_cleanup_revert_states(
         database_session,
-        retention_hours=settings.ai_cleanup_revert_retention_hours,
+        retention_hours=cleanup_config.ai_cleanup_revert_retention_hours,
         web_user_id=web_user.id,
     ):
         database_session.commit()
@@ -828,6 +832,12 @@ def home_page(
             ticket_status_options=_ticket_status_options(),
             submit_from_work_in_progress_enabled=submit_from_work_in_progress_enabled,
             show_passkey_setup_prompt=show_passkey_setup_prompt,
+            ai_cleanup_enabled=cleanup_config.ai_cleanup_enabled,
+            hours_today=current_local_date,
+            hours_week_start=local_week_start(current_local_date),
+            hours_today_minutes=today_total_minutes,
+            hours_week_minutes=week_total_minutes,
+            editor_minutes={job.id: job_time_entry_duration_minutes(job, current_time=current_time) for job in active_jobs},
             today_work_hours_label=format_duration_minutes(today_total_minutes) or "0 Hours",
             week_work_hours_label=format_duration_minutes(week_total_minutes) or "0 Hours",
             can_start_jobs=True,
@@ -1918,13 +1928,15 @@ async def cleanup_active_job_summary(
         ensure_job_owned_by_web_user(job, web_user.id)
         if job.status != JobStatus.ACTIVE:
             raise JobWorkflowError("AI cleanup is only available for active mobile jobs from this page.")
+        cleanup_config = cleanup_settings(database_session, request.app.state.application_settings)
         if expire_ai_cleanup_revert_state(
             job,
-            retention_hours=settings.ai_cleanup_revert_retention_hours,
+            retention_hours=cleanup_config.ai_cleanup_revert_retention_hours,
         ):
             database_session.commit()
 
         cleanup_result = cleanup_summary_text(
+            application_settings=cleanup_config,
             summary_text=submitted_summary_text,
             cleanup_context=AiCleanupContext(
                 job_id=job.id,
@@ -1987,9 +1999,10 @@ async def revert_active_job_summary_cleanup(
         web_user = _current_enabled_web_user(request, database_session)
         job = get_job_or_raise(database_session, job_id)
         ensure_job_owned_by_web_user(job, web_user.id)
+        cleanup_config = cleanup_settings(database_session, request.app.state.application_settings)
         if expire_ai_cleanup_revert_state(
             job,
-            retention_hours=settings.ai_cleanup_revert_retention_hours,
+            retention_hours=cleanup_config.ai_cleanup_revert_retention_hours,
         ):
             database_session.commit()
             raise JobWorkflowError("Cleanup revert has expired. Run AI Cleanup again if needed.")

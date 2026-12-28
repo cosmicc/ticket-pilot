@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}TicketPilot - AI Cleanup settings{% endblock %}
+{% block content %}
+  <form class="stack-form cleanup-settings" method="post" action="/config/ai-cleanup">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div>
+      <h1>AI Cleanup settings</h1>
+      <p>These settings apply to all technicians. Cleanup sends notes and ticket context to the selected provider. Keep API keys in server secrets.</p>
+    </div>
+    <section class="edit-panel stack-form">
+      <label class="checkbox-label">
+        <input name="ai_cleanup_enabled" type="checkbox" value="true" {% if options.ai_cleanup_enabled %}checked{% endif %}>
+        Enable AI Cleanup
+      </label>
+      <label>Provider
+        <select name="ai_cleanup_provider">
+          {% for key, label in [('gemini', 'Gemini'), ('grok', 'GroqCloud'), ('ollama', 'Ollama'), ('lm_studio', 'LM Studio')] %}
+            <option value="{{ key }}" {% if options.ai_cleanup_provider == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Cleanup instructions
+        <textarea name="ai_cleanup_instructions" rows="7" required maxlength="16000">{{ options.ai_cleanup_instructions }}</textarea>
+      </label>
+      <div class="cleanup-fields">
+        <label>Timeout (seconds)
+          <input type="number" name="ai_cleanup_timeout_seconds" min="0.01" max="300" step="any" required value="{{ options.ai_cleanup_timeout_seconds }}">
+        </label>
+        <label>Input limit (characters)
+          <input type="number" name="ai_cleanup_max_input_chars" min="1" max="32000" required value="{{ options.ai_cleanup_max_input_chars }}">
+        </label>
+        <label>Keep undo text (hours)
+          <input type="number" name="ai_cleanup_revert_retention_hours" min="0.01" max="8760" step="any" required value="{{ options.ai_cleanup_revert_retention_hours }}">
+        </label>
+      </div>
+    </section>
+    <section class="edit-panel stack-form">
+      <h2>Models and endpoints</h2>
+      <p class="muted-text">Use HTTPS on generativelanguage.googleapis.com and api.groq.com. Local servers require a loopback or private network address. AI Help is configured separately.</p>
+      {% for key, label in [('gemini', 'Gemini'), ('groq', 'GroqCloud'), ('ollama', 'Ollama'), ('lm_studio', 'LM Studio')] %}
+        {% set model = key ~ '_cleanup_model' %}
+        {% set endpoint = 'gemini_api_base' if key == 'gemini' else key ~ '_cleanup_api_base_url' %}
+        <div class="cleanup-fields">
+          <label>{{ label }} model<input name="{{ model }}" required maxlength="200" value="{{ options[model] }}"></label>
+          <label>{{ label }} base URL<input type="url" name="{{ endpoint }}" required maxlength="512" value="{{ options[endpoint] }}"></label>
+        </div>
+      {% endfor %}
+    </section>
+    <button class="primary-button" type="submit">Save AI Cleanup settings</button>
+    <a href="/users">Back to users</a>
+  </form>
+{% endblock %}

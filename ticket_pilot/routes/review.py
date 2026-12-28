@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from ticket_pilot.config import settings
 from ticket_pilot.database import get_database_session
 from ticket_pilot.enums import EntryType, JobStatus, NavigationApp, TicketStatus, WorkTargetType
-from ticket_pilot.models import AuditEvent
+from ticket_pilot.models import AuditEvent, Job
 from ticket_pilot.security import (
     add_flash_message,
     is_super_admin_session,
@@ -38,6 +38,7 @@ from ticket_pilot.services.autotask import (
     is_customer_note_added_ticket_status,
     resource_name_for_display,
 )
+from ticket_pilot.services.cleanup_settings import cleanup_settings
 from ticket_pilot.services.jobs import (
     JobWorkflowError,
     apply_review_fields,
@@ -53,8 +54,10 @@ from ticket_pilot.services.jobs import (
     expire_stale_ai_cleanup_revert_states,
     get_job_or_raise,
     is_job_locked_after_successful_submission,
-    list_jobs_for_hour_totals,
+    job_local_date_for_totals,
+    job_time_entry_duration_minutes,
     list_review_jobs,
+    local_week_start,
     purge_job,
     purge_submitted_job_after_failed_autotask_delete,
     revert_ai_cleanup_summary,
@@ -316,7 +319,9 @@ async def save_review_preferences(
         database_session.rollback()
         add_flash_message(request, str(exc), "error")
 
-    return RedirectResponse(url="/review", status_code=303)
+    period = form_data.get("period")
+    url = f"/review?period={period}" if period in ("today", "week") else "/review"
+    return RedirectResponse(url=url, status_code=303)
 
 
 @router.get("/{job_id}", response_class=HTMLResponse)
@@ -904,9 +909,10 @@ def _render_review(
     review_page_size = stored_page_size or DEFAULT_REVIEW_JOBS_PER_PAGE
 
     try:
+        cleanup_config = cleanup_settings(database_session, request.app.state.application_settings)
         if expire_stale_ai_cleanup_revert_states(
             database_session,
-            retention_hours=settings.ai_cleanup_revert_retention_hours,
+            retention_hours=cleanup_config.ai_cleanup_revert_retention_hours,
             web_user_id=web_user_id,
         ):
             database_session.commit()
@@ -922,6 +928,21 @@ def _render_review(
             if hide_submitted_entries
             else all_jobs
         )
+        current_local_date = local_date_for(current_time)
+        period = request.query_params.get("period", "")
+        if period in {"today", "week"}:
+
+            def in_period(job: Job) -> bool:
+                work_date = job_local_date_for_totals(job)
+                if period == "today":
+                    return work_date == current_local_date
+                return work_date is not None and local_week_start(work_date) == local_week_start(current_local_date)
+
+            visible_jobs = [job for job in visible_jobs if in_period(job)]
+            if selected_job_id and not any(job.id == selected_job_id for job in visible_jobs):
+                selected_job_id = None
+        else:
+            period = ""
         jobs, pagination = _review_page_for_jobs(
             visible_jobs,
             selected_job_id=selected_job_id,
@@ -934,15 +955,13 @@ def _render_review(
             web_user_id=web_user_id,
             jobs=jobs,
         )
-        hour_total_jobs = list_jobs_for_hour_totals(database_session, web_user_id=web_user_id)
-        current_local_date = local_date_for(current_time)
         today_total_minutes = total_time_entry_minutes_for_local_date(
-            hour_total_jobs,
+            all_jobs,
             local_work_date=current_local_date,
             current_time=current_time,
         )
         week_total_minutes = total_time_entry_minutes_for_local_week(
-            hour_total_jobs,
+            all_jobs,
             local_work_date=current_local_date,
             current_time=current_time,
         )
@@ -962,11 +981,18 @@ def _render_review(
             request,
             database_session=database_session,
             jobs=jobs,
+            period=period,
             pagination=pagination,
             review_page_size_options=REVIEW_PAGE_SIZE_OPTIONS,
             review_page_size_explicit=review_page_size_explicit,
             hide_submitted_entries=hide_submitted_entries,
             selected_job=selected_job,
+            ai_cleanup_enabled=cleanup_config.ai_cleanup_enabled,
+            hours_today=current_local_date,
+            hours_week_start=local_week_start(current_local_date),
+            hours_today_minutes=today_total_minutes,
+            hours_week_minutes=week_total_minutes,
+            selected_minutes=job_time_entry_duration_minutes(selected_job, current_time=current_time) if selected_job else 0,
             today_work_hours_label=format_duration_minutes(today_total_minutes) or "0 Hours",
             week_work_hours_label=format_duration_minutes(week_total_minutes) or "0 Hours",
             today_work_hours_compact_label=format_compact_duration_minutes(today_total_minutes) or "0h",
@@ -1106,12 +1132,14 @@ async def cleanup_review_summary(
         web_user = _current_enabled_web_user(request, database_session)
         job = get_job_or_raise(database_session, job_id)
         ensure_job_owned_by_web_user(job, web_user.id)
+        cleanup_config = cleanup_settings(database_session, request.app.state.application_settings)
         if expire_ai_cleanup_revert_state(
             job,
-            retention_hours=settings.ai_cleanup_revert_retention_hours,
+            retention_hours=cleanup_config.ai_cleanup_revert_retention_hours,
         ):
             database_session.commit()
         cleanup_result = cleanup_summary_text(
+            application_settings=cleanup_config,
             summary_text=submitted_summary_text,
             cleanup_context=AiCleanupContext(
                 job_id=job.id,
@@ -1175,9 +1203,10 @@ async def revert_review_summary_cleanup(
         web_user = _current_enabled_web_user(request, database_session)
         job = get_job_or_raise(database_session, job_id)
         ensure_job_owned_by_web_user(job, web_user.id)
+        cleanup_config = cleanup_settings(database_session, request.app.state.application_settings)
         if expire_ai_cleanup_revert_state(
             job,
-            retention_hours=settings.ai_cleanup_revert_retention_hours,
+            retention_hours=cleanup_config.ai_cleanup_revert_retention_hours,
         ):
             database_session.commit()
             raise JobWorkflowError("Cleanup revert has expired. Run AI Cleanup again if needed.")

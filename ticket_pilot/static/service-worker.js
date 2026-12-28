@@ -1,6 +1,6 @@
 "use strict";
 
-const SERVICE_WORKER_VERSION = "ticket-pilot-pwa-2.1.2";
+const SERVICE_WORKER_VERSION = "ticket-pilot-pwa-2.2.0";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());

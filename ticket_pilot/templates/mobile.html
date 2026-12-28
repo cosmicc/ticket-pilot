@@ -104,7 +104,9 @@
     {% endif %}
 
     {% if today_work_hours_label or week_work_hours_label %}
-      <div class="work-hours-compact" aria-label="Time-entry hours worked">
+      <div class="work-hours-compact" aria-label="Time-entry hours worked"
+             data-hours-today="{{ hours_today }}" data-hours-week-start="{{ hours_week_start }}"
+             data-today-minutes="{{ hours_today_minutes }}" data-week-minutes="{{ hours_week_minutes }}">
         <span class="work-hours-compact-item">
           <span class="metric-label">Today</span>
           <strong>{{ today_work_hours_label }}</strong>
@@ -162,6 +164,9 @@
           <section
             class="work-panel active-job-panel active-job-panel-slot-{{ job_label }}"
             data-active-job-card="{{ active_job.id }}"
+            data-hours-original="{{ editor_minutes.get(active_job.id, 0) }}"
+            data-hours-date="{{ active_job.local_work_date or active_job.rounded_start_utc|local_date }}"
+            data-hours-excluded="{{ 'true' if active_job.status.value == 'rejected' else 'false' }}"
             data-active-job-slot="{{ job_label }}"
           >
             <p class="eyebrow-text">Work in Progress</p>
@@ -924,6 +929,7 @@
   <script src="/static/ticket-notes.js?v={{ static_asset_version }}" defer></script>
   <script src="/static/date-time-controls.js?v={{ static_asset_version }}" defer></script>
   <script src="/static/navigation.js?v={{ static_asset_version }}" defer></script>
+  <script src="/static/hours.js?v={{ static_asset_version }}" defer></script>
   <script src="/static/mobile.js?v={{ static_asset_version }}" defer></script>
   {% if show_passkey_setup_prompt %}
     <script src="/static/passkeys.js?v={{ static_asset_version }}" defer></script>
