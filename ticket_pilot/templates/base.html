@@ -17,6 +17,10 @@
     <link rel="stylesheet" href="/static/phone.css?v={{ static_asset_version }}" media="(max-width: 700px)">
     <link rel="stylesheet" href="/static/desktop.css?v={{ static_asset_version }}" media="(min-width: 701px)">
     <script src="/static/pwa.js?v={{ static_asset_version }}" defer></script>
+    {% if current_username %}
+      <script src="/static/session.js?v={{ static_asset_version }}" defer></script>
+      <script src="/static/ticket-copy.js?v={{ static_asset_version }}" defer></script>
+    {% endif %}
   </head>
   <body class="{% block body_classes %}theme-{{ current_theme|default('dark') }} highlight-{{ current_highlight_color|default('teal') }}{% endblock %}">
     {% if current_username %}

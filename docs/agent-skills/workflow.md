@@ -600,20 +600,17 @@ visible `job.autotask.submitted` activity.
 
 ## AI Summary Cleanup
 
-AI cleanup is an optional server-side integration controlled by
-`AI_CLEANUP_ENABLED` and `AI_CLEANUP_PROVIDER`. Supported providers are
-Gemini, Groq, Ollama, and LM Studio. The browser sends the current editable
+The config super admin controls shared settings from Users → AI Cleanup settings.
+When enabled, Work and Review send
 summary text to a CSRF-protected cleanup endpoint; the server validates the job
 state, calls `ticket_pilot/services/ai_cleanup.py`, records a metadata-only audit
 event, and returns cleaned text. The cleanup route
 must not submit to Autotask, change ticket/client identity, or bypass the normal
 save/review/submitted-entry update workflow.
-Configured `AI_CLEANUP_INSTRUCTIONS` must be sent through the selected
+Configured cleanup instructions must be sent through the selected
 provider's instruction field. Keep the user-visible cleanup prompt focused on
 the cleanup task, job context, and untrusted summary text.
-Gemini cleanup uses the same `GEMINI_API_BASE` OpenAI-compatible endpoint
-setting as AI Help, but it must keep `GEMINI_CLEANUP_MODEL` and
-`AI_CLEANUP_INSTRUCTIONS` separate from the Help model and support prompt.
+Gemini cleanup settings do not override AI Help.
 
 Mobile active jobs use `POST /jobs/{job_id}/summary/cleanup`. After a successful
 response, `ticket_pilot/static/mobile.js` replaces the active summary textarea and
@@ -640,7 +637,7 @@ navigation. Work in Progress reverts through
 textarea value, clears the undo state, and records metadata-only audit details.
 Submitted Review entries may keep a pending cleaned draft for reloads, but
 Autotask is still updated only by **Submit changes**. Cleanup undo state expires
-after `AI_CLEANUP_REVERT_RETENTION_HOURS`, defaulting to 24 hours, and is
+after the configured undo window, defaulting to 24 hours, and is
 cleared opportunistically before Home or Review render and before cleanup or
 revert routes act on a job.
 
@@ -648,6 +645,11 @@ revert routes act on a job.
 
 The review page is `/review`, implemented by `ticket_pilot/routes/review.py`,
 `ticket_pilot/templates/review.html`, and `ticket_pilot/static/review.js`.
+
+Review filters Today and Week by Detroit job date before pagination.
+Keep Monday–Sunday totals independent of filters. Exclude notes and rejected
+jobs. Recompute editor previews from immutable totals to avoid double counting.
+Ticket number clicks copy without activating the surrounding control.
 
 Review supports:
 

@@ -605,7 +605,7 @@ def local_week_start(local_work_date: date) -> date:
 def job_time_entry_duration_minutes(job: Job, *, current_time: datetime | None = None) -> int:
     """Return rounded minutes contributed by one time-entry job."""
 
-    if job.entry_type == EntryType.TICKET_NOTE or job.rounded_start_utc is None:
+    if job.status == JobStatus.REJECTED or job.entry_type == EntryType.TICKET_NOTE or job.rounded_start_utc is None:
         return 0
 
     rounded_end_utc = (
@@ -617,6 +617,10 @@ def job_time_entry_duration_minutes(job: Job, *, current_time: datetime | None =
     if rounded_end_utc is None:
         return 0
 
+    if job.status == JobStatus.ACTIVE and job.rounded_end_utc is None:
+        # The editor displays a clock time on the selected work date. Moving
+        # an active entry to yesterday must not add an extra 24 hours.
+        rounded_end_utc = _replace_timestamp_local_date(rounded_end_utc, local_date_for(job.rounded_start_utc))
     return max(rounded_duration_minutes(job.rounded_start_utc, rounded_end_utc), 0)
 
 

@@ -2,6 +2,18 @@
 
 Short release notes shown on the authenticated `/changelog` page.
 
+## 2.2.0 - 12.28.2026 - Review filters, live hours, and Device sign-in
+
+### Added
+
+- Select Today or Week to filter Review. Show all dates clears the date filter.
+- Click a ticket number to copy it.
+- Turn on automatic Device sign-in in Config to try your passkey when you return or your session expires.
+
+### Fixed
+
+- Work and Review totals follow time edits and exclude notes and rejected entries.
+
 ## 2.1.2 - 12.17.2026 - Sign-in security, time controls, and ticket refresh
 
 ### Added

@@ -16,11 +16,11 @@ from ticket_pilot.services.changelog import (
 )
 from ticket_pilot.version import APP_VERSION
 
-CURRENT_RELEASE_DATE = "12.17.2026"
-CURRENT_WEB_TITLE = "Sign-in security, time controls, and ticket refresh"
+CURRENT_RELEASE_DATE = "12.28.2026"
+CURRENT_WEB_TITLE = "Review filters, live hours, and Device sign-in"
 V211_WEB_TITLE = "Time controls and open-ticket refresh"
-CURRENT_DETAILED_HEADING = f"## 2.1.2 - {CURRENT_RELEASE_DATE} - {CURRENT_WEB_TITLE}"
-CURRENT_WEB_HEADING = f"## 2.1.2 - {CURRENT_RELEASE_DATE} - {CURRENT_WEB_TITLE}"
+CURRENT_DETAILED_HEADING = f"## 2.2.0 - {CURRENT_RELEASE_DATE} - {CURRENT_WEB_TITLE}"
+CURRENT_WEB_HEADING = f"## 2.2.0 - {CURRENT_RELEASE_DATE} - {CURRENT_WEB_TITLE}"
 V211_HEADING = f"## 2.1.1 - 08.19.2026 - {V211_WEB_TITLE}"
 V210_HEADING = (
     "## 2.1.0 - 08.05.2026 - "
@@ -52,6 +52,7 @@ V120_RELEASE_DATE = "07.02.2026"
 RELEASE_HEADING_PATTERN = re.compile(r"^## \d+\.\d+\.\d+ - (?:\d{2}\.\d{2}\.\d{4} - .+|.+)")
 DETAILED_RELEASE_HEADINGS = (
     CURRENT_DETAILED_HEADING,
+    "## 2.1.2 - 12.17.2026 - Sign-in security, time controls, and ticket refresh",
     V211_HEADING,
     V210_HEADING,
     V200_HEADING,
@@ -76,6 +77,7 @@ DETAILED_RELEASE_HEADINGS = (
 )
 WEB_RELEASE_HEADINGS = (
     CURRENT_WEB_HEADING,
+    "## 2.1.2 - 12.17.2026 - Sign-in security, time controls, and ticket refresh",
     V211_HEADING,
     V210_HEADING,
     V200_HEADING,
@@ -150,7 +152,7 @@ def _assert_changelog_sections_are_non_empty(
 def test_app_version_matches_current_changelog_version() -> None:
     """The source-controlled version should match the current changelog entry."""
 
-    assert APP_VERSION == "2.1.2"
+    assert APP_VERSION == "2.2.0"
     version_file = Path(__file__).resolve().parents[1] / "VERSION"
     assert version_file.read_text(encoding="utf-8").strip() == APP_VERSION
 
@@ -264,9 +266,20 @@ def test_changelog_parser_reads_current_release() -> None:
     current_entry = current_changelog_entry(entries)
 
     assert current_entry == ChangelogEntry(
-        version="2.1.2",
+        version="2.2.0",
         release_date=CURRENT_RELEASE_DATE,
         title=CURRENT_WEB_TITLE,
+        changes=(
+            "Select Today or Week to filter Review. Show all dates clears the date filter.",
+            "Click a ticket number to copy it.",
+            "Turn on automatic Device sign-in in Config to try your passkey when you return or your session expires.",
+            "Work and Review totals follow time edits and exclude notes and rejected entries.",
+        ),
+    )
+    assert entries[1] == ChangelogEntry(
+        version="2.1.2",
+        release_date="12.17.2026",
+        title="Sign-in security, time controls, and ticket refresh",
         changes=(
             "Use **Refresh** to check for new open tickets and assigned project tasks.",
             "TicketPilot now shows how long to wait after repeated sign-in attempts.",
@@ -276,7 +289,7 @@ def test_changelog_parser_reads_current_release() -> None:
             "Device sign-in shows a retry message when the network is busy.",
         ),
     )
-    assert entries[1] == ChangelogEntry(
+    assert entries[2] == ChangelogEntry(
         version="2.1.1",
         release_date="08.19.2026",
         title=V211_WEB_TITLE,
@@ -314,7 +327,7 @@ def test_authenticated_changelog_page_renders_current_version(authenticated_clie
     assert response.status_code == 200
     assert 'class="changelog-shell"' in response.text
     assert "Current version" in response.text
-    assert ">2.1.2<" in response.text
+    assert ">2.2.0<" in response.text
     assert "Password and Device sign-in have separate retry delays." in response.text
     assert ">2.1.1<" in response.text
     assert ">1.4.0<" in response.text

@@ -1,8 +1,8 @@
 """Provider-backed summary cleanup service.
 
 This module keeps AI cleanup as a server-side integration so API keys,
-private-network model URLs, and summary-cleanup instructions never reach the
-browser. The service sends only bounded work-summary text and minimal job
+private-network model URLs, and summary-cleanup instructions never reach a
+technician’s browser. The service sends only bounded work-summary text and minimal job
 context to the configured provider, then returns cleaned text for the UI to
 place back into the editable summary field.
 """

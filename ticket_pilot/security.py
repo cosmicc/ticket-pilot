@@ -248,6 +248,7 @@ def expire_authenticated_session_if_needed(
 
     if public_device_session_is_idle_expired(request.session):
         request.session.clear()
+        request.session["skip_auto_sign_in"] = True
         add_flash_message(
             request,
             "Public device session expired after 15 minutes of inactivity. Sign in again.",
@@ -256,7 +257,8 @@ def expire_authenticated_session_if_needed(
         return True
 
     if not authenticated_session_is_expired(request.session, application_settings):
-        update_public_device_session_activity(request.session)
+        if request.url.path != "/session/status":
+            update_public_device_session_activity(request.session)
         return False
 
     request.session.clear()

@@ -502,22 +502,22 @@ the Review audit timeline without being deleted from the database.
 
 ## AI Summary Cleanup
 
-AI cleanup is a data-sharing feature. It must remain disabled unless
-`AI_CLEANUP_ENABLED=true` is configured with `AI_CLEANUP_PROVIDER=gemini`,
-`grok`, `ollama`, or `lm_studio`. Gemini and Groq require matching provider API
-keys. Ollama and LM Studio must use loopback or private-network base URLs such
-as `localhost`, `127.0.0.1`, `host.docker.internal`, `10.x.x.x`,
-`172.16-31.x.x`, or `192.168.x.x`.
+Use super-admin-only `/config/ai-cleanup` for shared settings. Require CSRF,
+validate endpoints and limits on write and read, and exclude the deployment
+configuration from portable backups. Keep API keys in environment secrets.
+Only the config super admin can see instructions and endpoints.
+
+Session probes at /session/status must never extend public device activity.
+Automatic passkey sign-in uses only a browser opt-in flag and the usual verified
+challenge. Suppress it following explicit logout or public-device inactivity.
 
 Cleanup handling must:
 
 - Require authentication and CSRF.
-- Keep provider credentials, private-network provider URLs, and cleanup instructions
-  server-side in Docker or another approved secret store.
+- Keep provider credentials on the server.
 - Send only bounded summary text and minimal job context to the selected
   provider.
-- Use `GEMINI_API_BASE` for Gemini cleanup endpoint construction while keeping
-  `GEMINI_CLEANUP_MODEL` separate from the Help model.
+- Keep Gemini cleanup overrides separate from Help.
 - Send configured cleanup instructions through the provider instruction field
   without using `AI_HELP_INSTRUCTIONS` or duplicating those private rules in
   the user-visible summary prompt.
@@ -530,7 +530,7 @@ Cleanup handling must:
   **Revert cleanup** workflow, never in audit details or diagnostics. Clear the
   stored undo text after the user reverts cleanup or the cleaned summary is
   successfully finalized in Autotask. Also clear stale undo text after
-  `AI_CLEANUP_REVERT_RETENTION_HOURS`, defaulting to 24 hours, so customer/work
+  the configured undo window, defaulting to 24 hours, so customer/work
   text is not retained indefinitely for an unused undo action.
 
 Gemini's free API tier may use submitted content and generated responses to

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
@@ -9,14 +11,19 @@ from sqlalchemy.orm import Session
 from ticket_pilot.database import get_database_session
 from ticket_pilot.security import (
     PASSWORD_AUTH_METHOD,
+    PUBLIC_DEVICE_IDLE_TIMEOUT_SECONDS,
     SUPER_ADMIN_SESSION_KIND,
     add_flash_message,
     authenticate_username,
+    authenticated_at_utc_from_session,
     current_user_kind,
     current_username,
     login_session,
     login_web_user_session,
     logout_session,
+    public_device_last_activity_utc_from_session,
+    require_authenticated_username,
+    validate_csrf_header,
     validate_csrf_token,
     verify_password,
 )
@@ -36,6 +43,21 @@ from ticket_pilot.ui import template_context, templates
 router = APIRouter(tags=["auth"])
 
 
+@router.get("/session/status")
+def session_status(request: Request) -> Response:
+    """Report the shorter remaining lifetime without refreshing public device activity."""
+    require_authenticated_username(request)
+    # A different login in another tab must not leave the previous user's editor active.
+    validate_csrf_header(request)
+    now = datetime.now(UTC)
+    login_time = authenticated_at_utc_from_session(request.session) or now
+    remaining = application_settings_from_request(request).session_timeout_seconds - (now - login_time).total_seconds()
+    activity = public_device_last_activity_utc_from_session(request.session)
+    if activity:
+        remaining = min(remaining, PUBLIC_DEVICE_IDLE_TIMEOUT_SECONDS - (now - activity).total_seconds())
+    return Response(status_code=204, headers={"Cache-Control": "no-store", "X-Session-Seconds": str(max(0, remaining))})
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request) -> Response:
     """Render the local app login page."""
@@ -44,7 +66,9 @@ def login_page(request: Request) -> Response:
         redirect_url = "/users" if current_user_kind(request) == SUPER_ADMIN_SESSION_KIND else "/work"
         return RedirectResponse(url=redirect_url, status_code=303)
 
-    return templates.TemplateResponse(request, "login.html", template_context(request))
+    return templates.TemplateResponse(request, "login.html", template_context(
+        request, skip_auto_sign_in=request.session.pop("skip_auto_sign_in", False)
+    ))
 
 
 @router.post("/login")
@@ -213,4 +237,5 @@ async def logout(
     record_audit_event(database_session, actor=actor, action="auth.logout", request=request)
     database_session.commit()
     logout_session(request)
+    request.session["skip_auto_sign_in"] = True
     return RedirectResponse(url="/login", status_code=303)

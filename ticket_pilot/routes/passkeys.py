@@ -90,7 +90,7 @@ async def passkey_registration_options(
     try:
         _reject_public_device_passkey_setup(request)
         web_user = _current_passkey_web_user(request, database_session)
-        options = begin_passkey_registration(database_session, request, web_user)
+        options = begin_passkey_registration(database_session, request, web_user, application_settings_from_request(request))
     except WebUserError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=status.HTTP_403_FORBIDDEN)
     except (HTTPException, PasskeyError) as exc:
@@ -114,7 +114,7 @@ async def passkey_registration_verify(
         _reject_public_device_passkey_setup(request)
         web_user = _current_passkey_web_user(request, database_session)
         credential_payload = await _json_payload(request)
-        credential = finish_passkey_registration(database_session, request, web_user, credential_payload)
+        credential = finish_passkey_registration(database_session, request, web_user, credential_payload, application_settings_from_request(request))
         record_audit_event(
             database_session,
             actor=actor,

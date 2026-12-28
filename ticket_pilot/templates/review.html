@@ -14,21 +14,27 @@
   <section class="review-shell">
     <div class="review-layout">
       {% if today_work_hours_label or week_work_hours_label %}
-        <div class="review-hours-summary-row" aria-label="Time-entry hours worked">
-          <div class="review-hours-summary" aria-label="Hours worked today">
+        <div class="review-hours-summary-row" aria-label="Time-entry hours worked"
+             data-hours-today="{{ hours_today }}" data-hours-week-start="{{ hours_week_start }}"
+             data-today-minutes="{{ hours_today_minutes }}" data-week-minutes="{{ hours_week_minutes }}">
+          <a class="review-hours-summary" aria-label="Hours worked today"
+             href="/review?period=today" title="Show only today"
+             {% if period == 'today' %}aria-current="true"{% endif %}>
             <span class="metric-label">Today</span>
             <strong class="review-hours-full-value">{{ today_work_hours_label }}</strong>
             <strong class="review-hours-compact-value" aria-label="{{ today_work_hours_label }}">
               {{ today_work_hours_compact_label }}
             </strong>
-          </div>
-          <div class="review-hours-summary" aria-label="Hours worked this week">
+          </a>
+          <a class="review-hours-summary" aria-label="Hours worked this week"
+             href="/review?period=week" title="Show only this week"
+             {% if period == 'week' %}aria-current="true"{% endif %}>
             <span class="metric-label">Week</span>
             <strong class="review-hours-full-value">{{ week_work_hours_label }}</strong>
             <strong class="review-hours-compact-value" aria-label="{{ week_work_hours_label }}">
               {{ week_work_hours_compact_label }}
             </strong>
-          </div>
+          </a>
           <div class="review-hours-summary" aria-label="Time entries not submitted to Autotask">
             <span class="metric-label">Unsubmitted</span>
             <strong>{{ unsubmitted_time_entry_count }}</strong>
@@ -37,6 +43,12 @@
       {% endif %}
 
       <section class="table-panel" aria-label="Recorded jobs">
+        {% if period %}
+          <div class="review-filter-banner" role="status">
+            <strong>Filtered · {{ "Today" if period == "today" else "This week" }}</strong>
+            <a href="/review">Show all dates ×</a>
+          </div>
+        {% endif %}
         <form
           method="post"
           action="/review/preferences"
@@ -45,6 +57,7 @@
           data-review-page-size-explicit="{{ 'true' if review_page_size_explicit else 'false' }}"
         >
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="period" value="{{ period }}">
           <input type="hidden" name="hide_submitted_entries" value="false">
           <label class="review-hide-submitted-control">
             <input
@@ -88,7 +101,12 @@
                 {% set row_is_project_task = job.work_target_type.value == "project_task" %}
                 <tr
                   class="review-table-row {% if selected_job and selected_job.id == job.id %}selected-row{% endif %}"
-                  data-review-url="/review/{{ job.id }}"
+                  {% if can_modify_selected_job %}
+                    data-row-date="{{ job.local_work_date or job.rounded_start_utc|local_date }}"
+                    data-row-day="{{ row_hour_totals.day_minutes }}"
+                    data-row-week="{{ row_hour_totals.week_minutes }}"
+                  {% endif %}
+                  data-review-url="/review/{{ job.id }}{% if period %}?period={{ period }}{% endif %}"
                   tabindex="0"
                   role="button"
                   aria-label="Open job {{ job.target_number or job.target_title or 'No work item' }} for review"
@@ -124,11 +142,11 @@
                       <span class="status-chip status-{{ job.status.value }}">{{ job.status.value.replace("_", " ") }}</span>
                     {% endif %}
                   </td>
-                  <td>{{ job.rounded_start_utc|local_date }}</td>
+                  <td>{{ job.local_work_date or job.rounded_start_utc|local_date }}</td>
                   <td>{{ job.rounded_start_utc|local_time }}</td>
                   <td>{% if job.status.value != "active" %}{{ job.rounded_end_utc|local_time }}{% endif %}</td>
-                  <td>{{ row_hour_totals.day_label if row_hour_totals else "0 Hours" }}</td>
-                  <td>{{ row_hour_totals.week_label if row_hour_totals else "0 Hours" }}</td>
+                  <td data-day-hours>{{ row_hour_totals.day_label if row_hour_totals else "0 Hours" }}</td>
+                  <td data-week-hours>{{ row_hour_totals.week_label if row_hour_totals else "0 Hours" }}</td>
                 </tr>
               {% else %}
                 <tr>
@@ -141,8 +159,8 @@
         {% if pagination and pagination.total_jobs > pagination.per_page %}
           <nav class="review-pagination" aria-label="Review job pages">
             {% if pagination.has_previous %}
-              <a class="secondary-button" href="/review?page={{ pagination.first_page }}">First</a>
-              <a class="secondary-button" href="/review?page={{ pagination.previous_page }}">Previous</a>
+              <a class="secondary-button" href="/review?page={{ pagination.first_page }}{% if period %}&amp;period={{ period }}{% endif %}">First</a>
+              <a class="secondary-button" href="/review?page={{ pagination.previous_page }}{% if period %}&amp;period={{ period }}{% endif %}">Previous</a>
             {% else %}
               <span class="secondary-button disabled-button" aria-disabled="true">First</span>
               <span class="secondary-button disabled-button" aria-disabled="true">Previous</span>
@@ -151,8 +169,8 @@
               Page {{ pagination.current_page }} of {{ pagination.total_pages }}
             </span>
             {% if pagination.has_next %}
-              <a class="secondary-button" href="/review?page={{ pagination.next_page }}">Next</a>
-              <a class="secondary-button" href="/review?page={{ pagination.last_page }}">Last</a>
+              <a class="secondary-button" href="/review?page={{ pagination.next_page }}{% if period %}&amp;period={{ period }}{% endif %}">Next</a>
+              <a class="secondary-button" href="/review?page={{ pagination.last_page }}{% if period %}&amp;period={{ period }}{% endif %}">Last</a>
             {% else %}
               <span class="secondary-button disabled-button" aria-disabled="true">Next</span>
               <span class="secondary-button disabled-button" aria-disabled="true">Last</span>
@@ -173,6 +191,9 @@
             id="{{ review_form_id }}"
             method="post"
             class="review-form {% if selected_job_submitted %}review-form-submitted{% endif %}"
+            data-hours-original="{{ selected_minutes }}"
+            data-hours-date="{{ selected_job.local_work_date or selected_job.rounded_start_utc|local_date }}"
+            data-hours-excluded="{{ 'true' if selected_job.status.value == 'rejected' else 'false' }}"
             data-review-task-form
             {% if selected_job_submitted and can_modify_selected_job %}
               action="/review/{{ selected_job.id }}/edit-entry"
@@ -949,5 +970,6 @@
   <script src="/static/ticket-notes.js?v={{ static_asset_version }}" defer></script>
   <script src="/static/date-time-controls.js?v={{ static_asset_version }}" defer></script>
   <script src="/static/navigation.js?v={{ static_asset_version }}" defer></script>
+  <script src="/static/hours.js?v={{ static_asset_version }}" defer></script>
   <script src="/static/review.js?v={{ static_asset_version }}" defer></script>
 {% endblock %}

@@ -708,6 +708,7 @@ function formatDurationMinutes(totalMinutes) {
 }
 
 function updateActiveDurationDisplay(activeJobCard) {
+  window.refreshHourTotals?.();
   if (!activeJobCard) {
     return;
   }
@@ -762,29 +763,6 @@ function ceilDateToQuarterHour(timestamp) {
   return new Date(Math.ceil(timestampMilliseconds / intervalMilliseconds) * intervalMilliseconds);
 }
 
-function minimumRoundedStopForDisplay(displayElement) {
-  const roundedStartDate = parseRoundedStopDate(displayElement.dataset.roundedStartUtc);
-  if (!roundedStartDate) {
-    return null;
-  }
-
-  const configuredMinimumMinutes = Number.parseInt(displayElement.dataset.minimumDurationMinutes || "", 10);
-  const minimumDurationMinutes = Number.isFinite(configuredMinimumMinutes)
-    ? configuredMinimumMinutes
-    : ROUNDING_INTERVAL_MINUTES;
-  return new Date(roundedStartDate.getTime() + minimumDurationMinutes * 60 * 1000);
-}
-
-function resolveLiveRoundedStop(displayElement) {
-  const roundedStopDate = ceilDateToQuarterHour(new Date());
-  const minimumRoundedStop = minimumRoundedStopForDisplay(displayElement);
-  if (minimumRoundedStop && roundedStopDate < minimumRoundedStop) {
-    return minimumRoundedStop;
-  }
-
-  return roundedStopDate;
-}
-
 function updateLiveRoundedStopDisplay(displayElement) {
   if (displayElement.dataset.roundedStopOverridden === "true") {
     return;
@@ -793,7 +771,7 @@ function updateLiveRoundedStopDisplay(displayElement) {
     return;
   }
 
-  const nextDisplayText = formatRoundedStopDisplay(resolveLiveRoundedStop(displayElement), displayElement);
+  const nextDisplayText = formatRoundedStopDisplay(ceilDateToQuarterHour(new Date()), displayElement);
   if ("value" in displayElement) {
     displayElement.value = nextDisplayText;
     updateActiveDurationDisplay(displayElement.closest("[data-active-job-card]"));

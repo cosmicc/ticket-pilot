@@ -112,6 +112,7 @@ function formatDurationMinutes(totalMinutes) {
 }
 
 function updateReviewDurationDisplay(durationLabel = "") {
+  window.refreshHourTotals?.();
   const durationDisplay = document.querySelector("[data-duration-display]");
   if (!durationDisplay) {
     return;
@@ -523,7 +524,7 @@ function focusReviewSummaryForContinuedWork() {
 }
 
 function reviewSummaryFocusUrl() {
-  const focusUrl = new URL(window.location.pathname, window.location.origin);
+  const focusUrl = new URL(window.location.href);
   focusUrl.searchParams.set("focus_target", "summary");
   return `${focusUrl.pathname}${focusUrl.search}`;
 }
